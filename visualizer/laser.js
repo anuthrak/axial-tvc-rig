@@ -67,9 +67,11 @@ function verdict(run) {
   if (s.every(v => !v)) return null;
   return s.every(v => v && v.pass) ? 'PASS' : s.some(v => v && !v.pass) ? 'FAIL' : 'PART';
 }
+// The calibration each axis was measured with (it can change between axes: Calibrate → Save in between)
+const cfgFor = (run, a) => run.cfgs?.[a] ?? run.cfg;
 // Linkage ratio that would make the gain 1.0 (servo ° per gimbal °): current ÷ gain
 const ratioFor = (run, a, s) => {
-  const cur = a === 'X' ? run.cfg?.spg : (run.cfg?.spgy ?? run.cfg?.spg);
+  const c = cfgFor(run, a), cur = a === 'X' ? c?.spg : (c?.spgy ?? c?.spg);
   return cur && s && s.gain > 0.2 ? cur / s.gain : null;
 };
 // Firmware servo limit either side of centre: 62° from v1.14.1, 45° before
@@ -86,7 +88,7 @@ function advice(run) {
     if (!s) continue;
     const r = ratioFor(run, a, s), before = out.length;
     // The firmware's servo limit caps the gimbal at range ÷ ratio: points past it all land at the same place
-    const spg = a === 'X' ? run.cfg?.spg : (run.cfg?.spgy || run.cfg?.spg), cen = a === 'X' ? run.cfg?.xc : run.cfg?.yc;
+    const ca = cfgFor(run, a), spg = a === 'X' ? ca?.spg : (ca?.spgy || ca?.spg), cen = a === 'X' ? ca?.xc : ca?.yc;
     const range = servoRange(run.fw), reach = spg ? Math.min(range, 180 - (cen ?? 90), cen ?? 90) / spg : null;
     const capped = reach != null && Math.max(...seq.map(Math.abs)) > reach + 0.3;
     if (capped) out.push(`${a}: past about ±${reach.toFixed(1)}° the servo is at the firmware's ±${range}° servo limit (÷ ratio ${spg}), so the larger commands all land in the same place. That is the servo limit, not the mount.` +
@@ -132,6 +134,11 @@ function summary(run) {
     `Firmware v${run.fw} · ${surfName(run)} ${run.dist} mm from the gimbal pivot`,
     c ? `Calibration: XC ${c.xc} YC ${c.yc} · XD ${c.xd > 0 ? '+1' : '-1'} YD ${c.yd > 0 ? '+1' : '-1'} · SPG X ${c.spg} Y ${c.spgy ?? c.spg} · SWAP ${c.swap} (${c.state})` : null,
   ];
+  // An axis measured after the calibration changed: say what it was measured with
+  for (const a of ['X', 'Y']) {
+    const ca = run.cfgs?.[a];
+    if (ca && c && JSON.stringify(ca) !== JSON.stringify(c)) lines.push(`Axis ${a} measured with: XC ${ca.xc} YC ${ca.yc} · SPG X ${ca.spg} Y ${ca.spgy ?? ca.spg} (${ca.state})`);
+  }
   for (const a of ['X', 'Y']) {
     const s = runStats(run, a), r = ratioFor(run, a, s);
     lines.push(s ? `Axis ${a}: max error ${s.err.toFixed(2)}° (≤ ${LIMIT_ERR}) · backlash ${s.back.toFixed(2)}° (≤ ${LIMIT_BACKLASH}) · gain + ${s.gp.toFixed(2)} − ${s.gm.toFixed(2)}${r ? ` (ratio for 1.0: ${r.toFixed(1)})` : ''} · centre ${sdeg(s.zero)}${s.drift != null ? ` · 0° check ${s.drift.toFixed(2)}°` : ''} · ${s.pass ? 'PASS' : 'FAIL'}`
@@ -258,6 +265,7 @@ export function initLaser({ send, link, calib }) {
     if (!calOn) return;
     axis = a;
     if (run.meas.X == null && run.meas.Y == null) { run.t = Date.now(); run.fw = link().fw; run.cfg = cfg && { ...cfg }; run.mode = opt.mode; run.surface = opt.surface; }
+    run.cfgs = { ...run.cfgs, [a]: cfg && { ...cfg } };   // this axis's own calibration
     commitDist();
     entry = opt.entry === 'now' ? 'now' : 'later';
     work = Array(P()).fill(null);
