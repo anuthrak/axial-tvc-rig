@@ -8,8 +8,9 @@
 //   IMU -> complementary filter -> PID per axis -> gimbal command (clamped to ±GMAX, slew-limited
 //   to GRATE) -> servo pulse via the linkage ratio. Gains from docs/PROJECT_SUMMARY.md §7.
 // Hardware: Arduino Nano + MPU6050 on the avionic sled (SLDP-AV-001) + 2 MG90S servos + the EDF's ESC on D3.
-// The motor only runs in the throttle test (Bench → Throttle, calibration mode). In flight mode the ESC is held at
-// zero and the controller still assumes full thrust for its gain scaling.
+// The motor runs in the throttle / thrust-vector tests (calibration mode, the page steers the gimbal) and, from
+// v1.15.0, in flight mode (the PID steers the gimbal; the gains scale with the real throttle). Unarmed, flight mode
+// assumes full thrust so the gimbal still answers a hand tilt (Free-hand).
 //
 // Axes (rocket body frame, same as the drawings: z = rocket axis up, +X = toward the 2X M3 TVC mount
 // screws at body 0°, +Y = 90° from that). Servos are named by the direction they tilt the nozzle:
@@ -67,6 +68,15 @@
 //   The ESC sees ESC_MIN_US from the first moment of setup(), so it arms safely and never starts the fan on boot.
 //   HB                heartbeat only, no reply (keeps the link watchdog fed while nothing else is being sent)
 //
+// Flight with the motor (v1.15.0; the visualizer's Tests → Recovery panel drives these):
+//   ARM / THR / DISARM also work in flight mode: the PID steers the gimbal while the motor runs, with its gains scaled
+//   by the real (ramped) throttle. Same 85 % cap, ramp and 0.5 s link watchdog. ARM is refused while FREE is on (it
+//   turns the tilt abort off) or during a tilt abort. Cuts: THR,CUT,TILT beyond ABORT_TILT for 3 loops in a row,
+//   THR,CUT,MODE on CAL / RUN / FREE ON. While armed in flight mode the telemetry runs at 50 Hz (20 Hz otherwise).
+//   PID [kp kd ki]    set the flight gains (not saved: every power-up starts from KP_G / KD_G / KI_G); with no
+//                     numbers just reports them. Replies PID,<kp>,<kd>,<ki>. Bounds: kp 0..10, kd 0..3, ki 0..3.
+// Flight telemetry (both modes of v1.15.0): roll,xServo,yServo,tiltX,tiltY,rateX,rateY (rates in deg/s, v1.15.0+).
+//
 // ESC throttle-range calibration (calibration mode only, disarmed, 12 V OFF when starting):
 //   ESCCAL HIGH       ESC signal to ESC_MAX_US (full throttle) so the ESC stores it as 100 % when it powers up.
 //                     Replies ESCCAL,HIGH. Falls back to ESC_MIN_US by itself after ESCCAL_MAX_MS (ESCCAL,TIMEOUT),
@@ -80,10 +90,9 @@
 // It always starts off at power-up and is never saved.
 // Motor safety: the motor can only run in calibration mode after ARM, never above THROTTLE_CAP, and is cut on a lost link,
 // a tilt beyond ABORT_TILT or any mode change. After a cut it stays off until ARM. (FREE only affects flight mode.)
-// Still to do: throttle in flight mode with the thrust-scaled gains.
 
 // Printed at boot; the visualizer shows it in the LINK table. Bump with CHANGELOG.md.
-const char FW_VERSION[] = "1.14.1";
+const char FW_VERSION[] = "1.15.0";
 
 // ===================== DEFAULTS =====================
 const int X_SERVO_PIN = 9;
@@ -114,6 +123,7 @@ Servo esc;                                // the ESC takes a servo pulse: ESC_MI
 const float KP_G  = 2.5;
 const float KD_G  = 0.55;             // D term from the gyro rate, never from a differentiated angle
 const float KI_G  = 0.3;
+float kp = KP_G, kd = KD_G, ki = KI_G;    // live gains: PID command (v1.15.0), reset to the defaults at power-up
 const float I_MAX = 2.0 * DEG_TO_RAD;     // integrator can add at most ±2° of gimbal
 const float THRUST_MAX_G = 220.0;         // EDF static thrust at full throttle (QX 30 mm @ 11.1 V)
 const float THRUST_REF_G = 150.0;
@@ -144,6 +154,7 @@ const bool TELEMETRY_SERVO = true;
 
 const unsigned long LOOP_US = 10000;      // 100 Hz control loop
 const unsigned long TELEMETRY_MS = 50;    // 20 Hz serial output
+const unsigned long FLY_TELEMETRY_MS = 20;   // 50 Hz while the motor is armed in flight mode (Recovery test)
 const unsigned long CAL_TELEMETRY_MS = 20;   // 50 Hz in calibration mode (the CT-5 kicks last ~0.4 s)
 
 // ---------- Config (EEPROM-backed) ----------
@@ -199,20 +210,24 @@ void saveConfig() {
   cfgSaved = true; cfgDirty = false;
 }
 
+// A comma, then a value: the status and telemetry lines are built from these (one call each keeps flash small)
+void cf(float v, uint8_t d) { Serial.print(','); Serial.print(v, d); }
+void ci(long v) { Serial.print(','); Serial.print(v); }
+void cs(const char *t) { Serial.print(','); Serial.print(t); }
+
+// ERR,<what>: every refusal and bad command
+void err(const __FlashStringHelper *m) { Serial.print(F("ERR,")); Serial.println(m); }
+
 void printConfig() {
   Serial.print(F("CFG,"));
-  Serial.print(cfg.xCenter); Serial.print(',');
-  Serial.print(cfg.yCenter); Serial.print(',');
-  Serial.print(cfg.xDir); Serial.print(',');
-  Serial.print(cfg.yDir); Serial.print(',');
-  Serial.print(cfg.tiltXTrim, 2); Serial.print(',');
-  Serial.print(cfg.tiltYTrim, 2); Serial.print(',');
-  Serial.print(cfg.servoPerGimbal, 2); Serial.print(',');
-  Serial.print(cfg.swapPins); Serial.print(',');
-  Serial.print(cfgDirty ? "UNSAVED" : cfgSaved ? "SAVED" : "DEFAULT"); Serial.print(',');
-  Serial.print(cfg.up); Serial.print(',');
-  Serial.print(cfg.rot); Serial.print(',');
-  Serial.println(cfg.servoPerGimbalY, 2);
+  Serial.print(cfg.xCenter); ci(cfg.yCenter);
+  ci(cfg.xDir); ci(cfg.yDir);
+  cf(cfg.tiltXTrim, 2); cf(cfg.tiltYTrim, 2);
+  cf(cfg.servoPerGimbal, 2);
+  ci(cfg.swapPins);
+  cs(cfgDirty ? "UNSAVED" : cfgSaved ? "SAVED" : "DEFAULT");
+  ci(cfg.up); ci(cfg.rot);
+  cf(cfg.servoPerGimbalY, 2); Serial.println();
 }
 
 // Servo pulse for an angle in degrees (fractional degrees are kept: ~10 µs per degree)
@@ -316,8 +331,9 @@ void gimbalStep(float angle, float rate, float &g, float &integ, float dt) {
   if (throttle > 0.05) {
     float scale = THRUST_REF_G / max(THRUST_MAX_G * throttle, 50.0f);
     if (freeTest) scale *= FREE_TEST_GAIN;
-    integ = constrain(integ + angle * dt, -I_MAX / KI_G, I_MAX / KI_G);
-    float cmd = constrain(scale * (KP_G * angle + KD_G * rate + KI_G * integ), -GMAX, GMAX);
+    if (ki > 0) integ = constrain(integ + angle * dt, -I_MAX / ki, I_MAX / ki);
+    else integ = 0;
+    float cmd = constrain(scale * (kp * angle + kd * rate + ki * integ), -GMAX, GMAX);
     g += constrain(cmd - g, -step, step);
   } else {
     integ = 0;
@@ -346,10 +362,7 @@ void checkAbort() {
 int escUs(float t) { return ESC_MIN_US + (int)(constrain(t, 0.0f, THROTTLE_CAP) * (ESC_MAX_US - ESC_MIN_US) + 0.5); }
 
 void printThr() {
-  Serial.print(F("THR,")); Serial.print(motorArmed ? "ARMED" : "SAFE"); Serial.print(',');
-  Serial.print(thrTarget * 100, 1); Serial.print(',');
-  Serial.print(thrNow * 100, 1); Serial.print(',');
-  Serial.println(escUs(thrNow));
+  Serial.print(F("THR,")); Serial.print(motorArmed ? "ARMED" : "SAFE"); cf(thrTarget * 100, 1); cf(thrNow * 100, 1); ci(escUs(thrNow)); Serial.println();
 }
 
 void motorCut(const char *why) {
@@ -392,13 +405,21 @@ byte cmdLen = 0;
 
 void endGim() { gimOn = false; gimX = gimY = gimTX = gimTY = 0; gimReported = true; }
 
-// Strict number: the whole token must parse
+// Strict number: the whole token must parse. [+-]digits[.digits], no exponent (the page never sends one).
+// Hand-written instead of strtod/atof: saves ~600 bytes of flash, which is nearly full.
 bool parseNum(const char *s, float &out) {
   if (!s) return false;
-  char *end;
-  double v = strtod(s, &end);
-  if (end == s || *end != 0 || isnan(v) || isinf(v)) return false;
-  out = v;
+  bool neg = *s == '-';
+  if (*s == '-' || *s == '+') s++;
+  float v = 0, scale = 0;
+  bool any = false;
+  for (; *s; s++) {
+    if (*s >= '0' && *s <= '9') { any = true; if (scale) { v += (*s - '0') * scale; scale *= 0.1f; } else v = v * 10 + (*s - '0'); }
+    else if (*s == '.' && !scale) scale = 0.1f;
+    else return false;
+  }
+  if (!any || v > 1e6) return false;
+  out = neg ? -v : v;
   return true;
 }
 
@@ -431,7 +452,8 @@ void runCommand(char *line) {
   } else if (!strcmp(cmd, "GET")) {
     printConfig();
   } else if (!strcmp(cmd, "SET") && arg1 && arg2) {
-    float v = atof(arg2);
+    float v;
+    if (!parseNum(arg2, v)) { err(F("SET <key> <number>")); return; }
     if      (!strcmp(arg1, "XC"))   cfg.xCenter = constrain((int)round(v), 45, 135);
     else if (!strcmp(arg1, "YC"))   cfg.yCenter = constrain((int)round(v), 45, 135);
     else if (!strcmp(arg1, "XD"))   cfg.xDir = v < 0 ? -1 : 1;
@@ -444,7 +466,7 @@ void runCommand(char *line) {
     else if (!strcmp(arg1, "SWAP")) { cfg.swapPins = v != 0; attachServos(); }
     else if (!strcmp(arg1, "UP")) {
       int u = (int)round(v);
-      if (u == 0 || abs(u) > 3) { Serial.println(F("ERR,UP is 1..3 or -1..-3")); return; }
+      if (u == 0 || abs(u) > 3) { err(F("UP 1..3 or -1..-3")); return; }
       if (u != cfg.up) cfg.rot = 0;
       cfg.up = u;
     }
@@ -458,7 +480,7 @@ void runCommand(char *line) {
       }
       cfg.rot = r;
     }
-    else { Serial.println(F("ERR,unknown key")); return; }
+    else { err(F("unknown key")); return; }
     cfgDirty = true;
     printConfig();
   } else if (!strcmp(cmd, "LEVEL")) {
@@ -480,42 +502,44 @@ void runCommand(char *line) {
     cfgDirty = true;
     printConfig();
   } else if (!strcmp(cmd, "PULSE") && arg1) {
-    if (!calMode) { Serial.println(F("ERR,PULSE needs CAL")); return; }
-    if (arg1[0] != 'X' && arg1[0] != 'Y') { Serial.println(F("ERR,PULSE X or Y")); return; }
+    if (!calMode) { err(F("PULSE needs CAL")); return; }
+    if (arg1[0] != 'X' && arg1[0] != 'Y') { err(F("PULSE X or Y")); return; }
     endSweep(); endGim();
     pulseAxis = arg1[0];
     pulseDeg = arg2 ? constrain(atoi(arg2), 3, 30) : 15;
     pulseEnd = millis() + 1200;
   } else if (!strcmp(cmd, "SWEEP") && arg1) {
-    if (!calMode) { Serial.println(F("ERR,SWEEP needs CAL")); return; }
+    if (!calMode) { err(F("SWEEP needs CAL")); return; }
     if (!strcmp(arg1, "OFF")) { endSweep(); return; }
-    if (strcmp(arg1, "CIRCLE") && strcmp(arg1, "CORNERS")) { Serial.println(F("ERR,SWEEP CIRCLE, CORNERS or OFF")); return; }
+    if (strcmp(arg1, "CIRCLE") && strcmp(arg1, "CORNERS")) { err(F("SWEEP CIRCLE|CORNERS|OFF")); return; }
     pulseAxis = 0; endGim();
     sweepMode = arg1[1] == 'I' ? 'C' : 'K';
     sweepStart = millis();
   } else if (!strcmp(cmd, "GIM") && arg1) {
-    if (!calMode) { Serial.println(F("ERR,GIM needs CAL")); return; }
+    if (!calMode) { err(F("GIM needs CAL")); return; }
     float x = 0, y = 0;   // GIM OFF = slew back to centre (same as GIM 0 0)
-    if (strcmp(arg1, "OFF") && (!parseNum(arg1, x) || !parseNum(arg2, y))) { Serial.println(F("ERR,GIM <x> <y> in gimbal degrees")); return; }
+    if (strcmp(arg1, "OFF") && (!parseNum(arg1, x) || !parseNum(arg2, y))) { err(F("GIM <x> <y>")); return; }
     const float lim = GMAX * RAD_TO_DEG;
     pulseAxis = 0; endSweep();
     if (!gimOn) { gimOn = true; gimX = gimY = 0; gimLastMs = millis(); }   // CAL holds the servos at centre
     gimTX = constrain(x, -lim, lim); gimTY = constrain(y, -lim, lim);
     gimReported = false;
   } else if (!strcmp(cmd, "ARM")) {
-    if (!calMode) { Serial.println(F("ERR,ARM needs CAL")); return; }
-    if (escCalHigh) { escCalEnd("MODE"); Serial.println(F("ERR,ARM during ESCCAL")); return; }
     bool rest = arg1 && !strcmp(arg1, "REST");
+    if (!calMode && rest) { err(F("ARM REST needs CAL")); return; }
+    if (!calMode && freeTest) { err(F("ARM with FREE ON")); return; }   // FREE turns the tilt abort off
+    if (!calMode && aborted) { err(F("ARM during ABORT")); return; }
+    if (escCalHigh) { escCalEnd("MODE"); err(F("ARM during ESCCAL")); return; }
     if (!motorArmed) { motorArmed = true; thrTarget = thrNow = 0; tiltHits = 0; }
-    else if (rest != restMode && thrTarget > 0) { Serial.println(F("ERR,ARM mode change needs THR 0")); return; }
+    else if (rest != restMode && thrTarget > 0) { err(F("ARM change needs THR 0")); return; }
     restMode = rest; restPending = rest;   // ARM REST: the CAL telemetry step keeps the next reading as the rest
     thrReportMs = millis();
     if (!rest) printThr();
   } else if (!strcmp(cmd, "THR") && arg1) {
     float v;
-    if (!motorArmed) { Serial.println(F("ERR,THR needs ARM")); return; }
-    if (!parseNum(arg1, v) || v < 0) { Serial.println(F("ERR,THR <percent>")); return; }
-    if (restPending && v > 0) { Serial.println(F("ERR,THR before ARM,REST")); return; }
+    if (!motorArmed) { err(F("THR needs ARM")); return; }
+    if (!parseNum(arg1, v) || v < 0) { err(F("THR <percent>")); return; }
+    if (restPending && v > 0) { err(F("THR before ARM,REST")); return; }
     float t = constrain(v / 100.0f, 0.0f, THROTTLE_CAP);
     if (t != thrTarget) { thrTarget = t; printThr(); }
   } else if (!strcmp(cmd, "ESCCAL") && arg1) {
@@ -523,16 +547,25 @@ void runCommand(char *line) {
       escCalHigh = false; esc.writeMicroseconds(ESC_MIN_US);
       Serial.println(F("ESCCAL,LOW"));
     } else if (!strcmp(arg1, "HIGH")) {
-      if (!calMode) { Serial.println(F("ERR,ESCCAL needs CAL")); return; }
-      if (motorArmed || thrNow > 0) { Serial.println(F("ERR,ESCCAL needs DISARM")); return; }
+      if (!calMode) { err(F("ESCCAL needs CAL")); return; }
+      if (motorArmed || thrNow > 0) { err(F("ESCCAL needs DISARM")); return; }
       escCalHigh = true; escCalStart = millis();
       esc.writeMicroseconds(ESC_MAX_US);
       Serial.println(F("ESCCAL,HIGH"));
-    } else Serial.println(F("ERR,ESCCAL HIGH or LOW"));
+    } else err(F("ESCCAL HIGH or LOW"));
   } else if (!strcmp(cmd, "DISARM")) {
-    motorArmed = false; thrTarget = thrNow = 0; tiltHits = 0;  restMode = restPending = false;
-    esc.writeMicroseconds(ESC_MIN_US);
+    motorArmed = false; thrNow = 0;
+    motorCut("");                       // prints nothing: already disarmed and stopped
     printThr();
+  } else if (!strcmp(cmd, "PID")) {
+    float a, b, c;
+    if (arg1) {
+      char *arg3 = strtok(NULL, " ");
+      if (!parseNum(arg1, a) || !parseNum(arg2, b) || !parseNum(arg3, c)) { err(F("PID <kp> <kd> <ki>")); return; }
+      kp = constrain(a, 0, 10); kd = constrain(b, 0, 3); ki = constrain(c, 0, 3);
+      ix = iy = 0;
+    }
+    Serial.print(F("PID,")); Serial.print(kp, 3); cf(kd, 3); cf(ki, 3); Serial.println();
   } else if (!strcmp(cmd, "SAVE")) {
     saveConfig();
     printConfig();
@@ -544,10 +577,11 @@ void runCommand(char *line) {
     printConfig();
   } else if (!strcmp(cmd, "FREE") && arg1 && (!strcmp(arg1, "ON") || !strcmp(arg1, "OFF"))) {
     freeTest = !strcmp(arg1, "ON");
+    if (freeTest) motorCut("MODE");      // no motor without the tilt abort
     aborted = false; uprightSince = 0;   // switching on releases a held abort; switching off re-checks the tilt
     Serial.println(freeTest ? "FREE,ON" : "FREE,OFF");
   } else {
-    Serial.println(F("ERR,unknown command"));
+    err(F("unknown command"));
   }
 }
 
@@ -606,7 +640,7 @@ void calLoop() {
     xa = (int)round(xs); ya = (int)round(ys);
     if (!gimReported && gimX == gimTX && gimY == gimTY) {
       gimReported = true;
-      Serial.print(F("GIM,")); Serial.print(gimX, 2); Serial.print(','); Serial.println(gimY, 2);
+      Serial.print(F("GIM,")); Serial.print(gimX, 2); cf(gimY, 2); Serial.println();
     }
   }
   xServo.writeMicroseconds(servoUs(xs));
@@ -626,9 +660,9 @@ void calLoop() {
       restX = accelTiltX(b); restY = accelTiltY(b);
       if (max(fabs(restX), fabs(restY)) > REST_MAX_TILT) {
         motorArmed = false; restMode = false;
-        Serial.println(F("ERR,ARM REST lean")); printThr();
+        err(F("ARM REST lean")); printThr();
       } else {
-        Serial.print(F("ARM,REST,")); Serial.print(restX * RAD_TO_DEG, 2); Serial.print(','); Serial.println(restY * RAD_TO_DEG, 2);
+        Serial.print(F("ARM,REST,")); Serial.print(restX * RAD_TO_DEG, 2); cf(restY * RAD_TO_DEG, 2); Serial.println();
         printThr();
       }
     } else if (motorArmed && restMode) {
@@ -639,12 +673,10 @@ void calLoop() {
       else tiltHits = 0;
     }
     Serial.print(F("CAL,"));
-    Serial.print(xa); Serial.print(',');
-    Serial.print(ya); Serial.print(',');
-    Serial.print(tiltFromX(b) * RAD_TO_DEG, 2); Serial.print(',');
-    Serial.print(tiltFromY(b) * RAD_TO_DEG, 2); Serial.print(',');
-    Serial.print(w[1] * RAD_TO_DEG, 1); Serial.print(',');      // rateX: lean toward X (as in the flight loop)
-    Serial.println(-w[0] * RAD_TO_DEG, 1);                      // rateY
+    Serial.print(xa); ci(ya);
+    cf(tiltFromX(b) * RAD_TO_DEG, 2); cf(tiltFromY(b) * RAD_TO_DEG, 2);
+    cf(w[1] * RAD_TO_DEG, 1);                                   // rateX: lean toward X (as in the flight loop)
+    cf(-w[0] * RAD_TO_DEG, 1); Serial.println();                // rateY
   }
 }
 
@@ -664,7 +696,7 @@ void setup() {
 
   // Initialize MPU6050
   if (!mpu.begin()) {
-    Serial.println(F("Failed to find MPU6050 chip"));
+    err(F("no MPU6050"));
     while (1) {
       delay(10);
     }
@@ -675,11 +707,11 @@ void setup() {
   mpu.setGyroRange(MPU6050_RANGE_500_DEG);
   mpu.setFilterBandwidth(MPU6050_BAND_44_HZ);
 
-  Serial.println(F("Calibrating gyro - keep still..."));
+  Serial.println(F("Calibrating gyro, keep still"));
   calibrateGyro();
   printConfig();
   Serial.println(F("FREE,OFF"));
-  Serial.println(F("TVC Gimbal Hardware Initialized!"));
+  Serial.println(F("Ready"));
   lastLoop = micros();
 }
 
@@ -708,6 +740,12 @@ void loop() {
   roll += rollRate * dt;
 
   checkAbort();
+  // Motor in flight mode (v1.15.0): the gains follow the real throttle; unarmed, steer as if at full thrust
+  throttle = motorArmed ? thrNow : 1.0;
+  if (motorArmed) {
+    if (max(fabs(tiltX), fabs(tiltY)) > ABORT_TILT) { if (++tiltHits >= 3) motorCut("TILT"); }
+    else tiltHits = 0;
+  }
   gimbalStep(tiltX, rateX, gx, ix, dt);
   gimbalStep(tiltY, rateY, gy, iy, dt);
 
@@ -720,22 +758,20 @@ void loop() {
 
   // Send comma-separated values for the visualizer: roll,pitch(X),yaw(Y),tiltX,tiltY
   // Servo angles are sent relative to 90 so the visualizer's "90 = upright" still holds after trimming.
-  if (millis() - lastTelemetry >= TELEMETRY_MS) {
+  if (millis() - lastTelemetry >= (motorArmed ? FLY_TELEMETRY_MS : TELEMETRY_MS)) {
     lastTelemetry = millis();
     Serial.print(roll * RAD_TO_DEG, 1);
     Serial.print(',');
     if (TELEMETRY_SERVO) {
       Serial.print(90 + (int)round(xDeg - cfg.xCenter));
-      Serial.print(',');
-      Serial.print(90 + (int)round(yDeg - cfg.yCenter));
-      Serial.print(',');
-      Serial.print(tiltX * RAD_TO_DEG, 1);
-      Serial.print(',');
-      Serial.println(tiltY * RAD_TO_DEG, 1);
+      ci(90 + (int)round(yDeg - cfg.yCenter));
+      cf(tiltX * RAD_TO_DEG, 2);
+      cf(tiltY * RAD_TO_DEG, 2);
+      cf(rateX * RAD_TO_DEG, 1);
+      cf(rateY * RAD_TO_DEG, 1); Serial.println();
     } else {
       Serial.print(tiltX * RAD_TO_DEG, 1);
-      Serial.print(',');
-      Serial.println(tiltY * RAD_TO_DEG, 1);
+      cf(tiltY * RAD_TO_DEG, 1); Serial.println();
     }
   }
 }

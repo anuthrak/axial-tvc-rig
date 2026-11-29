@@ -326,6 +326,7 @@
     <button id="thBtn" class="t-pick" data-test="th"><span class="t-num">4</span><span class="t-name">Throttle<small>CT-4</small></span><span class="t-desc">Run the EDF: throttle, ESC pulse and vibration. ESC range calibration.</span></button>
     <button id="vcBtn" class="t-pick" data-test="vc"><span class="t-num">5</span><span class="t-name">Thrust vector<small>CT-5</small></span><span class="t-desc">From rest on the stop: the throttle and torque it takes to move the rocket. No scale.</span></button>
     <button id="stBtn" class="t-pick" data-test="st"><span class="t-num">6</span><span class="t-name">Stability<small>IT-3</small></span><span class="t-desc">Motor off: tip, let go, repeat. Where the CG sits on the pivot, pivot friction, and the fix.</span></button>
+    <button id="rcBtn" class="t-pick" data-test="rc"><span class="t-num">7</span><span class="t-name">Recovery<small>ST-2</small></span><span class="t-desc">Motor on, controller flying: tip to 10°, let go. Recovery time and overshoot against the requirement.</span></button>
     <p class="t-note">The motor only runs in Throttle and Thrust vector. It stops when you close the test, leave this tab, hide the page, or press Space.</p>
   </aside>
 
@@ -355,6 +356,7 @@
             <li><b>Throttle</b> (CT-4) runs the EDF on its own and shows the vibration it adds.</li>
             <li><b>Thrust vector</b> (CT-5) runs both: the thrust it takes to move the rocket off a rig stop.</li>
             <li><b>Stability</b> (IT-3), motor off: how the rig holds the rocket. CG vs the pivot, pivot friction, and the collar slide and nose weight that balance it.</li>
+            <li><b>Recovery</b> (ST-2), motor on and the controller flying: tip it 10°, let go. Back within 2° in under 2 s with under 30 % overshoot? Gains can be changed live.</li>
           </ol>
         </section>
   <!-- System check: every part, guided, nothing rewired (syscheck.js) -->
@@ -882,6 +884,89 @@
         </div>
       </div>
       <div class="cal-foot"><button id="stBack">Back</button><button id="stNext" class="primary">Next</button></div>
+    </div>
+  </section>
+  <!-- Recovery (ST-2): the controller flying with the motor on (firmware v1.15.0: ARM / THR / PID in flight mode). Hand releases from ~10° (recovery.js). -->
+  <section id="rcPanel" class="cal vc" hidden aria-label="Recovery test">
+    <div class="cal-card">
+      <div class="cal-head">
+        <h2>Recovery<span id="rcState">ST-2</span></h2>
+        <button id="rcKill" class="th-kill" hidden title="Stop the motor (Space)">Stop motor</button>
+        <button id="rcClose" class="cal-x" title="Close and stop the motor (Esc)" aria-label="Close">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+      </div>
+      <nav class="cal-steps lz-tabs" id="rcTabs">
+        <button data-tab="0">1 · Setup</button><button data-tab="1">2 · Fly</button><button data-tab="2">3 · Results</button>
+      </nav>
+      <p id="rcMsg" class="cal-msg" hidden></p>
+      <div class="cal-body" id="rcBody">
+        <!-- 1 Setup -->
+        <div class="cal-step rc-step" data-tab="0">
+          <p class="cal-p">The real controller flies the rocket on the rig with the motor running. You tip it to about <b>10°</b>, hold it still for a moment, and <b>let go</b>. The page sees the release and records the next 3 s. Requirement: back within <b>±2° in under 2 s</b>, with <b>under 30 % overshoot</b>. Do 3 releases each way on both axes.</p>
+          <div class="cal-line"><span>Throttle<small>% while flying</small></span>
+            <span class="vc-seg" id="rcThr"><button data-thr="25">25</button><button data-thr="30">30</button><button data-thr="40">40</button><button data-thr="50">50</button><button data-thr="60">60</button></span></div>
+          <label class="cal-line"><span>Kp<small>gimbal ° per ° of tilt</small></span><input id="rcKp" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label class="cal-line"><span>Kd<small>gimbal ° per °/s of tilt rate</small></span><input id="rcKd" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label class="cal-line"><span>Ki<small>gimbal ° per °·s</small></span><input id="rcKi" type="text" inputmode="decimal" autocomplete="off"></label>
+          <p class="cal-p" id="rcGainNote"></p>
+          <div class="cal-acts"><button id="rcDefaults">Firmware defaults</button><button id="rcApply">Apply now</button></div>
+          <ul class="th-check" id="rcCheck">
+            <li><label><input type="checkbox"> Calibrate saved and the Laser test done (linkage ratios set)</label></li>
+            <li><label><input type="checkbox"> Free-hand checked: the gimbal pushes the right way on both axes</label></li>
+            <li><label><input type="checkbox"> Rocket balanced near neutral on the rig; clamps and collar knob tight</label></li>
+            <li><label><input type="checkbox"> Intake and outlet clear, EDF retainer in, fuse fitted, 12 V plug or kill switch within reach</label></li>
+            <li><label><input type="checkbox"> Eye protection on; you hold the rocket by the nose, never over the intake</label></li>
+          </ul>
+          <p class="cal-p">The Nano cuts the motor past 25° of tilt, if it stops hearing this page for 0.5 s, and on Stop motor or Space. Needs firmware v1.15.0.</p>
+        </div>
+        <!-- 2 Fly -->
+        <div class="cal-step rc-step" data-tab="1" hidden>
+          <div class="th-live">
+            <div class="th-big"><span>Throttle</span><b id="rcAct">—</b><small>%</small></div>
+            <dl class="kv th-kv">
+              <dt>Tilt</dt><dd id="rcTilt">—</dd><dd class="u">°</dd>
+              <dt>Gimbal</dt><dd id="rcGim">—</dd><dd class="u">°</dd>
+              <dt>Gains</dt><dd id="rcGains">—</dd><dd class="u"></dd>
+              <dt>Releases</dt><dd id="rcCount">—</dd><dd class="u"></dd>
+            </dl>
+          </div>
+          <div class="cal-prompt" id="rcPrompt">Ready</div>
+          <p class="cal-p" id="rcSub"></p>
+          <div class="cal-acts"><button id="rcGo" class="primary">Arm &amp; fly</button><button id="rcStop">Stop motor</button><button id="rcDone">Finish</button></div>
+          <p class="cal-note" id="rcNote"></p>
+          <table class="lz-tab rc-tab">
+            <thead><tr><th>#</th><th>From</th><th>Recover<small>s, ≤ 2</small></th><th>Overshoot<small>%, ≤ 30</small></th><th>Settles at<small>°</small></th><th></th></tr></thead>
+            <tbody id="rcLive"></tbody>
+          </table>
+        </div>
+        <!-- 3 Results -->
+        <div class="cal-step rc-step" data-tab="2" hidden>
+          <div class="st-verdict">
+            <div class="st-vhead"><b class="lz-overall" id="rcHead">No run yet</b></div>
+            <p class="st-vsub" id="rcHeadS"></p>
+            <div class="st-vlist" id="rcDoBox" hidden><span class="st-vlbl">What to change</span><ol class="st-do" id="rcDo"></ol></div>
+          </div>
+          <table class="lz-tab rc-tab">
+            <thead><tr><th>Side</th><th>Releases</th><th>Recover<small>s, median</small></th><th>Overshoot<small>%, median</small></th><th>Settles at<small>°</small></th><th></th></tr></thead>
+            <tbody id="rcRows"></tbody>
+          </table>
+          <details class="cal-measure">
+            <summary>Every release</summary>
+            <table class="lz-tab rc-tab">
+              <thead><tr><th>#</th><th>From</th><th>Gains<small>Kp Kd Ki</small></th><th>Recover<small>s</small></th><th>Overshoot<small>%</small></th><th>Settles<small>°</small></th><th>Gimbal at limit<small>%</small></th></tr></thead>
+              <tbody id="rcAll"></tbody>
+            </table>
+          </details>
+          <p class="cal-p" id="rcMeta"></p>
+          <div class="cal-acts"><button id="rcCsv" class="primary">Download CSV</button><button id="rcCopy">Copy summary</button><button id="rcNew">New test</button></div>
+          <p class="cal-p"><b>Recover</b>: time from letting go until the tilt stays within ±2° for the rest of the 3 s. <b>Overshoot</b>: how far it swings past upright, as a share of where it started. <b>Settles at</b>: the average tilt over the last second, + toward where it started. The traces are on the <b>Recovery after letting go</b> chart.</p>
+          <details class="cal-measure">
+            <summary>Past runs (this browser)</summary>
+            <ul class="lz-hist" id="rcHist"></ul>
+          </details>
+        </div>
+      </div>
+      <div class="cal-foot"><button id="rcBack">Back</button><button id="rcNext" class="primary">Next</button></div>
     </div>
   </section>
       </div>

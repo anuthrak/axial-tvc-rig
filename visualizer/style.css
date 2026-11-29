@@ -274,6 +274,9 @@ h2 .h2btn.on { background: var(--text); color: #000; border-color: var(--text); 
 .st-do { color: var(--text); font-size: 13px; }
 .st-do li::marker { color: var(--amber); font-weight: 600; }
 .st-why { color: var(--muted); font-size: 12.5px; }
+/* Recovery (ST-2) */
+.rc-tab td.ok { color: var(--ok); } .rc-tab td.bad { color: var(--warn); }
+.rc-tab td small { color: var(--dim); }
 .lz-sum, .lz-tab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .lz-sum th, .lz-sum td, .lz-tab th, .lz-tab td { padding: 4px 6px; border-top: 1px solid var(--line); text-align: right; }
 .lz-sum thead th, .lz-tab thead th { border-top: 0; font: 500 10px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
@@ -516,7 +519,7 @@ body[data-tab="tests"] #testsMain { display: grid; grid-template-areas: none; gr
 body[data-test="home"] .t-charts > [data-for~="home"], body[data-test="sc"] .t-charts > [data-for~="sc"], body[data-test="cal"] .t-charts > [data-for~="cal"],
 body[data-test="fh"] .t-charts > [data-for~="fh"], body[data-test="lz"] .t-charts > [data-for~="lz"],
 body[data-test="th"] .t-charts > [data-for~="th"], body[data-test="vc"] .t-charts > [data-for~="vc"],
-body[data-test="st"] .t-charts > [data-for~="st"] { display: flex; }
+body[data-test="st"] .t-charts > [data-for~="st"], body[data-test="rc"] .t-charts > [data-for~="rc"] { display: flex; }
 .t-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 8px; flex-direction: column; gap: 6px; min-width: 0; }
 .t-pair .t-tile { display: flex; }
 .t-tile-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-width: 0; }

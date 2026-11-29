@@ -9,6 +9,7 @@ import { initLaser } from './laser.js';
 import { initThrottle } from './throttle.js';
 import { initVector } from './vector.js';
 import { initStability } from './stability.js';
+import { initRecovery } from './recovery.js';
 import { initSysCheck } from './syscheck.js';
 import { createDemoSim } from './demo-sim.js';
 
@@ -499,7 +500,7 @@ export function initBench() {
     if (fw) fwVersion = fw[1];
     if (line === 'FREE,ON' || line === 'FREE,OFF') { logLine(line, 'msg'); setFree(line === 'FREE,ON'); return; }   // firmware v1.5.0+
     // Calibration traffic (firmware v1.2.0+): CFG,… / CAL,ON|OFF / ERR,… and, in calibration, CAL,xServo,yServo,tiltX,tiltY
-    if (/^(CAL|CFG|ERR|ABORT|SWEEP|GIM|THR|ESCCAL|ARM),/.test(line)) {   // ABORT,TILT / ABORT,CLEAR: firmware v1.3.0+ tilt abort; SWEEP,DONE: v1.7.0+; GIM,x,y: v1.8.0+ (laser test); THR,…: v1.9.0+ (throttle test); ESCCAL,…: v1.10.0+; ARM,REST,x,y: v1.13.0+ (thrust vector test)
+    if (/^(CAL|CFG|ERR|ABORT|SWEEP|GIM|THR|ESCCAL|ARM|PID),/.test(line)) {   // ABORT,TILT / ABORT,CLEAR: firmware v1.3.0+ tilt abort; SWEEP,DONE: v1.7.0+; GIM,x,y: v1.8.0+ (laser test); THR,…: v1.9.0+ (throttle test); ESCCAL,…: v1.10.0+; ARM,REST,x,y: v1.13.0+ (thrust vector test)
       const cal = line.match(/^CAL,(-?\d+),(-?\d+),(-?[\d.]+),(-?[\d.]+)/);
       logLine(line, cal ? undefined : 'msg');
       if (line.startsWith('CFG,')) {
@@ -511,6 +512,7 @@ export function initBench() {
       throttle.handle(line);
       vector.handle(line);
       stability.handle(line);
+      recovery.handle(line);
       // Show the held servo positions on the rig and gimbal dial while calibrating
       if (cal) {
         const tx = cal[3] - rig.tx, ty = cal[4] - rig.ty;
@@ -588,9 +590,9 @@ export function initBench() {
     peak.pitch = peak.yaw = 0; raw.pitch = raw.yaw = null; portLabel = label; fwVersion = label === 'Demo' ? 'Demo' : '—';
     rig = { ...NO_CFG };
     setFree(false); $('freeBtn').disabled = !port;
-    calib.onLink(); laser.onLink(); throttle.onLink(); vector.onLink(); stability.onLink();
+    calib.onLink(); laser.onLink(); throttle.onLink(); vector.onLink(); stability.onLink(); recovery.onLink();
   }
-  function endLink() { linkStart = lastLineT = null; portLabel = '—'; setFree(false); $('freeBtn').disabled = true; calib.onLink(); laser.onLink(); throttle.onLink(); vector.onLink(); stability.onLink(); }
+  function endLink() { linkStart = lastLineT = null; portLabel = '—'; setFree(false); $('freeBtn').disabled = true; calib.onLink(); laser.onLink(); throttle.onLink(); vector.onLink(); stability.onLink(); recovery.onLink(); }
 
   // Commands to the Nano (calibration). Writes are chained so two quick clicks can't fight over the writer lock.
   // quiet = not shown in the serial log (the throttle test's heartbeat).
@@ -610,6 +612,7 @@ export function initBench() {
   const throttle = initThrottle({ send, link: linkInfo, calib, laser });
   const vector = initVector({ send, link: linkInfo });
   const stability = initStability({ send, link: linkInfo });
+  const recovery = initRecovery({ send, link: linkInfo });
   const syscheck = initSysCheck({ send, link: linkInfo });   // listens to 'tvc:line' itself
   // The tests all use the Nano's CAL mode; tests.js makes sure only one is open at a time
   const hex4 = n => n.toString(16).toUpperCase().padStart(4, '0');
@@ -831,7 +834,7 @@ export function initBench() {
     tvc.rotation.set(deg(gx), 0, deg(-gy));
     innerG.rotation.x = deg(gx);
     // On the real rig the plume follows the throttle test's real throttle; otherwise it stays dim (the command, not real thrust)
-    const thr = throttle.level() ?? vector.level() ?? syscheck.level();
+    const thr = throttle.level() ?? vector.level() ?? recovery.level() ?? syscheck.level();
     updateThrust(linkStart !== null && lastLineT !== null && thr !== 0, gx, gy, demoTimer ? 1 : thr ?? 0.35);
     const live = linkStart !== null && lastLineT !== null && !demoTimer;
     // Test props: the last test opened (Throttle and Thrust vector close when you leave the Tests tab, which has no 3D view)
@@ -920,5 +923,5 @@ export function initBench() {
   }
   requestAnimationFrame(animate);
 
-  return { calib, laser, throttle, vector, stability, syscheck, send, link: linkInfo };
+  return { calib, laser, throttle, vector, stability, recovery, syscheck, send, link: linkInfo };
 }
