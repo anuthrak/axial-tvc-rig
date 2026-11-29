@@ -271,12 +271,12 @@
   <aside class="side-r">
     <div class="panel gimbal-panel">
       <h2>Gimbal<span>Servo · deflection</span></h2>
-      <!-- Where the nozzle points: dot inside the ±45° servo limit ring, with a short trail -->
+      <!-- Where the nozzle points: dot inside the ±62° servo limit ring, with a short trail -->
       <svg class="gdial" id="gDial" viewBox="-50 -50 100 100" role="img" aria-label="Gimbal position">
         <circle class="gd-ring" r="44"/><circle class="gd-ring2" r="22"/>
         <line class="gd-axis" x1="-44" y1="0" x2="44" y2="0"/><line class="gd-axis" x1="0" y1="-44" x2="0" y2="44"/>
         <text class="gd-lbl" x="0" y="-47">+P</text><text class="gd-lbl" x="49" y="2" text-anchor="start">+Y</text>
-        <text class="gd-lbl" x="33" y="-33">45°</text>
+        <text class="gd-lbl" x="33" y="-33">62°</text>
         <polyline class="gd-trail" id="gdTrail" points=""/>
         <circle class="gd-dot" id="gdDot" r="3.5"/>
       </svg>
@@ -285,7 +285,7 @@
         <dt>Yaw servo</dt><dd id="gsY">—</dd><dd class="u">deg</dd>
         <dt>Pitch deflection</dt><dd id="gdP">—</dd><dd class="u">deg</dd>
         <dt>Yaw deflection</dt><dd id="gdY">—</dd><dd class="u">deg</dd>
-        <dt>Saturation</dt><dd id="gSat">—</dd><dd class="u">% ±45°</dd>
+        <dt>Saturation</dt><dd id="gSat">—</dd><dd class="u">% ±62°</dd>
       </dl>
       <div class="sat"><i id="gSatBar"></i></div>
     </div>

@@ -83,7 +83,7 @@
 // Still to do: throttle in flight mode with the thrust-scaled gains.
 
 // Printed at boot; the visualizer shows it in the LINK table. Bump with CHANGELOG.md.
-const char FW_VERSION[] = "1.14.0";
+const char FW_VERSION[] = "1.14.1";
 
 // ===================== DEFAULTS =====================
 const int X_SERVO_PIN = 9;
@@ -96,7 +96,9 @@ const float SERVO_PER_GIMBAL = 4.0;         // linkage ratio: servo degrees per 
 const float TILT_X_TRIM = 0.0, TILT_Y_TRIM = 0.0;   // tilt the sensor reads when truly upright (deg)
 const int8_t  UP_AXIS = 3;                  // sensor axis up the rocket: 1/2/3 = X/Y/Z, negative = minus
 const uint8_t SENSOR_ROT = 0;               // sensor X/Y turned by ROT × 90° about the up axis
-const int   SERVO_RANGE = 45;               // max servo travel either side of centre (deg)
+const int   SERVO_RANGE = 62;               // max servo travel either side of centre (deg). v1.14.1: was 45, which
+                                            // capped the gimbal at 45/ratio (~7.4 deg at the measured X ratio 6.1);
+                                            // 62 lets 10 deg x 6.1 = 61 deg through. Always kept inside 0..180.
 // ====================================================
 
 const int SERVO_MIN_US = 544, SERVO_MAX_US = 2400;   // Servo library's 0° and 180° pulses
@@ -325,7 +327,7 @@ void gimbalStep(float angle, float rate, float &g, float &integ, float dt) {
 
 float servoDeg(float g, int dir, int center, float spg) {
   float a = center + dir * g * RAD_TO_DEG * spg;
-  return constrain(a, center - SERVO_RANGE, center + SERVO_RANGE);   // safe servo limits
+  return constrain(a, max(0, center - SERVO_RANGE), min(180, center + SERVO_RANGE));   // safe servo limits
 }
 
 void checkAbort() {

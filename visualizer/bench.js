@@ -416,6 +416,7 @@ export function initBench() {
   plume.position.y = -TUBE_BELOW * MM; plume.visible = false;
   tvc.add(plume);
 
+  const SERVO_LIM = 62;          // firmware SERVO_RANGE (v1.14.1+; 45 before): servo ° either side of centre
   const ARROW_AT_LIMIT = 0.45;   // scene units at the full ±8°
   const forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, GIMBAL * MM, 0), ARROW_AT_LIMIT, 0xf5a623, 0.08, 0.055);
   [forceArrow.line, forceArrow.cone].forEach(o => {
@@ -903,14 +904,14 @@ export function initBench() {
     $('gsY').textContent = servoKnown ? raw.yaw.toFixed(0) : DASH;
     $('gdP').textContent = hasData ? sgn1(target.pitch) : DASH;
     $('gdY').textContent = hasData ? sgn1(target.yaw) : DASH;
-    const sat = hasData ? Math.min(100, Math.max(Math.abs(target.pitch), Math.abs(target.yaw)) / 45 * 100) : 0;
+    const sat = hasData ? Math.min(100, Math.max(Math.abs(target.pitch), Math.abs(target.yaw)) / SERVO_LIM * 100) : 0;
     $('gSat').textContent = hasData ? sat.toFixed(0) : DASH;
     $('gSatBar').style.width = (100 - sat) + '%';
 
-    // Gimbal dial: +Y to the right, +P up, ring = ±45°
+    // Gimbal dial: +Y to the right, +P up, ring = the ±SERVO_LIM servo limit
     $('gDial').classList.toggle('on', hasData);
     if (hasData) {
-      const k = v => Math.max(-1, Math.min(1, v / 45)) * 44, x = k(target.yaw), y = -k(target.pitch);
+      const k = v => Math.max(-1, Math.min(1, v / SERVO_LIM)) * 44, x = k(target.yaw), y = -k(target.pitch);
       $('gdDot').setAttribute('cx', x.toFixed(1)); $('gdDot').setAttribute('cy', y.toFixed(1));
       $('gdDot').classList.toggle('sat', sat >= 98);
       gTrail.push(`${x.toFixed(1)},${y.toFixed(1)}`); if (gTrail.length > 30) gTrail.shift();

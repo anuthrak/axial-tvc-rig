@@ -72,6 +72,11 @@ const ratioFor = (run, a, s) => {
   const cur = a === 'X' ? run.cfg?.spg : (run.cfg?.spgy ?? run.cfg?.spg);
   return cur && s && s.gain > 0.2 ? cur / s.gain : null;
 };
+// Firmware servo limit either side of centre: 62° from v1.14.1, 45° before
+const servoRange = fw => {
+  const v = /^(\d+)\.(\d+)\.(\d+)$/.exec(fw || '')?.slice(1).map(Number);
+  return v && (v[0] > 1 || (v[0] === 1 && (v[1] > 14 || (v[1] === 14 && v[2] >= 1)))) ? 62 : 45;
+};
 // What to do about it, most useful first
 function advice(run) {
   const out = [];
@@ -80,19 +85,27 @@ function advice(run) {
     const s = runStats(run, a);
     if (!s) continue;
     const r = ratioFor(run, a, s), before = out.length;
+    // The firmware's servo limit caps the gimbal at range ÷ ratio: points past it all land at the same place
+    const spg = a === 'X' ? run.cfg?.spg : (run.cfg?.spgy || run.cfg?.spg), cen = a === 'X' ? run.cfg?.xc : run.cfg?.yc;
+    const range = servoRange(run.fw), reach = spg ? Math.min(range, 180 - (cen ?? 90), cen ?? 90) / spg : null;
+    const capped = reach != null && Math.max(...seq.map(Math.abs)) > reach + 0.3;
+    if (capped) out.push(`${a}: past about ±${reach.toFixed(1)}° the servo is at the firmware's ±${range}° servo limit (÷ ratio ${spg}), so the larger commands all land in the same place. That is the servo limit, not the mount.` +
+      (range < 62 ? ' Firmware v1.14.1 raises the limit to ±62°.' : ` To reach ±10°, the ratio must be ${(range / 10).toFixed(1)} or less: move the pushrod to an outer hole on the servo horn.`));
     if (s.drift != null && s.drift > DRIFT_MAX)
       out.push(`${a}: the 0° check dot landed ${s.drift.toFixed(2)}° from the first 0° dot, so the rocket or the paper moved during the axis and every point is off by up to that much. Tape both down and run ${a} again.`);
     if (Math.abs(s.zero) > 0.5)
       out.push(`${a}: the centre sits ${sdeg(s.zero)} from the zero mark. Re-do the ${a} servo centre in Calibrate (or re-mark zero if the paper moved).`);
-    if (Math.abs(s.gp - s.gm) > 0.1) {
-      const weak = s.gp < s.gm ? '+' : '−';
-      out.push(`${a}: the ${weak}${a} side travels less (gain + ${s.gp.toFixed(2)}, − ${s.gm.toFixed(2)}). Something limits that side: the gimbal touching the mount${a === 'X' ? ' (X clears only +10°)' : ''}, the linkage binding near that end, or a horn slipping on its spline. Move it there by hand with the 12 V off and feel for it.`);
+    if (Math.abs(s.gp - s.gm) > 0.1 && !(reach != null && reach < 6.3)) {
+      const weak = s.gp < s.gm ? '+' : '−', offSq = cen != null && Math.abs(cen - 90) >= 15;
+      out.push(`${a}: the ${weak}${a} side travels less (gain + ${s.gp.toFixed(2)}, − ${s.gm.toFixed(2)}). ` +
+        (offSq ? `The servo centre is ${cen}° (${Math.abs(cen - 90)}° from square), and a horn that isn't square to the pushrod at centre moves one side less: re-seat the horn square on its spline to even it out, or accept it (the controller corrects the rest). If it flattens out near the end instead, look for binding.`
+          : `If it is a straight line, it's the linkage geometry. If it flattens near the end, something limits that side: the gimbal touching the mount${a === 'X' ? ' (X clears only +10°)' : ''}, the linkage binding, or a horn slipping on its spline. Move it there by hand with the 12 V off and feel for it.`));
     }
     if (Math.abs(s.gain - 1) > 0.08 && r)
       out.push(`${a}: it moves ${s.gain.toFixed(2)}× the command on average. Set Linkage ratio ${a} to ${r.toFixed(1)} in Calibrate → Review, save, then run Quick to confirm.`);
     if (s.back > LIMIT_BACKLASH)
       out.push(`${a}: ${s.back.toFixed(2)}° of backlash (the same command lands differently going up and coming down). That is slop in the linkage: tighten the horn screw, check the ball links or clevis holes for play, and check the gimbal pivot screws.`);
-    if (s.err > LIMIT_ERR && out.length === before)
+    if (s.err > LIMIT_ERR && out.length === before && !capped)
       out.push(`${a}: the worst point is ${cmdLabel(seq[s.errAt])} coming ${dirs[s.errAt]} (${sdeg(run.meas[a][s.errAt] - seq[s.errAt])} off). Check that dot's measurement, then move the gimbal there by hand and feel for binding.`);
   }
   if (!out.length && verdict(run) === 'PASS') out.push('Nothing to fix. Download the CSV for the run sheet.');
