@@ -516,7 +516,9 @@
         <div class="cal-step lz-step" data-tab="0">
           <p class="cal-p">Checks that the gimbal goes where the flight code tells it to. A laser on the motor tube marks each angle on the floor or a wall. Only the gimbal moves. No motor.</p>
           <div class="cal-line"><span>Test<small>quick: 5 points per axis</small></span>
-            <span class="vc-seg" id="lzMode"><button data-lzmode="quick">Quick</button><button data-lzmode="full">Full (18)</button></span></div>
+            <span class="vc-seg" id="lzMode"><button data-lzmode="quick">Quick</button><button data-lzmode="full">Full (22)</button></span></div>
+          <div class="cal-line"><span>Marks<small>mark first: just dots, measure after</small></span>
+            <span class="vc-seg" id="lzEntryMode"><button data-lzentry="later">Mark first</button><button data-lzentry="now">Type as you go</button></span></div>
           <div class="cal-line"><span>Laser onto<small>floor: both axes on one sheet</small></span>
             <span class="vc-seg" id="lzSurf"><button data-lzsurf="floor">Floor</button><button data-lzsurf="wall">Wall</button></span></div>
           <p class="cal-p" id="lzPlan"></p>
@@ -540,7 +542,7 @@
             <button data-lzaxis="Y" class="y">Y axis<small>Not run</small></button>
             <button id="lzStart" class="primary">Start X</button>
           </div>
-          <div class="lz-dots" id="lzDots" aria-hidden="true"><span>Up</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span>Down</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="lz-dots" id="lzDots" aria-hidden="true"></div>
           <div class="cal-prompt" id="lzPrompt">Ready</div>
           <p class="cal-p" id="lzSub"></p>
           <div class="lz-entry" id="lzEntry">
@@ -548,12 +550,19 @@
             <input id="lzMm" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
             <div class="lz-conv"><b id="lzDeg">—</b><small id="lzErr"></small></div>
           </div>
+          <div class="lz-later" id="lzLater" hidden>
+            <table class="lz-tab">
+              <thead><tr><th>Dot</th><th>Point</th><th>Dot from zero<small>mm, signed</small></th><th>Angle</th><th>Error</th></tr></thead>
+              <tbody id="lzLaterRows"></tbody>
+            </table>
+          </div>
           <p class="cal-note" id="lzSign"></p>
           <div class="cal-acts"><button id="lzRec" class="primary">Record &amp; next</button><button id="lzRedo">Redo last point</button></div>
         </div>
         <!-- 3 Results -->
         <div class="cal-step lz-step" data-tab="2" hidden>
           <div class="lz-overall" id="lzOverall">No axis measured yet.</div>
+          <div class="st-vlist" id="lzAdvBox" hidden><span class="st-vlbl" id="lzAdvLbl">What to fix</span><ol class="st-do" id="lzAdv"></ol></div>
           <table class="lz-sum">
             <thead><tr><th></th><th>Max error<small>≤ 1.0°</small></th><th>Backlash<small>≤ 1.0°</small></th><th>Gain<small>+ side · − side</small></th><th>Ratio<small>for gain 1.0</small></th><th></th></tr></thead>
             <tbody>
@@ -562,7 +571,7 @@
             </tbody>
           </table>
           <details class="cal-measure">
-            <summary id="lzAllSum">All 18 points per axis</summary>
+            <summary id="lzAllSum">All 22 points per axis</summary>
             <table class="lz-tab">
               <thead id="lzHead"><tr><th>Cmd</th><th class="x">X up</th><th class="x">X down</th><th class="y">Y up</th><th class="y">Y down</th></tr></thead>
               <tbody id="lzRows"></tbody>

@@ -1,15 +1,19 @@
-// Tests → Laser: the CT-1 laser gimbal-accuracy test (firmware v1.8.0+, GIM command).
+// Tests → Laser: the CT-1 laser gimbal-accuracy test (firmware v1.14.0+, GIM command).
 // A laser on the motor tube marks each commanded angle on a wall, or on the floor under the rig (nozzle down: both
-// axes on one sheet of paper). You type the dot's signed distance from the zero mark and it becomes
-// atan(mm / pivot distance). Two sequences per axis:
-//   Full   −10 → +10 (up) then +10 → −10 (down) in 2° steps, 22 points (firmware v1.14.0+: ±10° travel). Backlash = max up/down difference.
-//   Quick  0, +6, 0, −6, 0: 5 points. Backlash = the two returns to 0 (from above vs from below). ±6 because a
-//          high linkage ratio can cap one axis near ±6.3° at the servo limit.
-// Pass (both): max |measured − commanded| ≤ 1° and backlash ≤ 1° per axis. Both also give the gain on each side
-// (measured ÷ commanded) and the linkage ratio that would make it 1.0.
-// The rocket must not move during an axis (it is free on the rig pivot): the IMU lean is shown and a change of more
-// than LEAN_MOVE from the start of the axis is flagged. Runs are kept in this browser and download as CSV
-// (axis,cmd_deg,meas_deg,dir — the same format as tests/ct1_laser_gimbal/laser_log.py; dir is start/up/down).
+// axes on one sheet of paper). Each dot's signed distance from the zero mark becomes atan(mm / pivot distance).
+// Two sequences per axis:
+//   Full   −10 → +10 (up) then +10 → −10 (down) in 2° steps, 22 points, then a 0° check dot (approached from below,
+//          like the first 0°: if the two differ, the rocket or the paper moved). Backlash = max up/down difference.
+//          Runs saved before v1.14.0 have 18 points (±8°) and still read correctly.
+//   Quick  0, +6, 0, −6, 0: 5 points. Backlash = the two returns to 0 (from above vs from below).
+// Two ways to take the marks:
+//   Mark first (default)  the gimbal steps through and you only dot the paper (Space = next); the distances are typed
+//                         into a table afterwards. Faster, so the rocket and the servos are held for less time.
+//   Type as you go        type each distance before the gimbal moves on.
+// Pass (both): max |measured − commanded| ≤ 1° and backlash ≤ 1° per axis. Results also give the gain on each side,
+// the centre offset, the linkage ratio for gain 1.0, and what to fix.
+// If the link drops or the Nano restarts (a power dip) mid-axis, the axis pauses and resumes from that point.
+// Runs are kept in this browser and download as CSV (axis,cmd_deg,meas_deg,dir, as tests/ct1_laser_gimbal/laser_log.py).
 
 const $ = id => document.getElementById(id);
 const MIN_FW = [1, 14, 0];                    // ±10° travel (the full run steps to ±10°)
@@ -17,39 +21,47 @@ const SEQS = {
   full: [-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10, 10, 8, 6, 4, 2, 0, -2, -4, -6, -8, -10],   // first 11 up, last 11 down
   quick: [0, 6, 0, -6, 0],
 };
-const DIRS = {
-  full: SEQS.full.map((_, i) => (i < 9 ? 'up' : 'down')),
-  quick: ['start', 'up', 'down', 'down', 'up'],   // the way the gimbal came to each point
-};
+const SEQ8 = [-8, -6, -4, -2, 0, 2, 4, 6, 8, 8, 6, 4, 2, 0, -2, -4, -6, -8];               // full runs before v1.14.0
+const QUICK_DIRS = ['start', 'up', 'down', 'down', 'up'];   // the way the gimbal came to each point
 const SETTLE_MS = 600, REPLY_MS = 4000;
-const LIMIT_ERR = 1.0, LIMIT_BACKLASH = 1.0, LEAN_MOVE = 0.3;
-const KEY_CUR = 'tvc-laser-current', KEY_HIST = 'tvc-laser-history', KEY_OPT = 'tvc-laser-options', HIST_MAX = 20;
+const LIMIT_ERR = 1.0, LIMIT_BACKLASH = 1.0, LEAN_MOVE = 0.3, DRIFT_MAX = 0.3, TYPO_DEG = 3;
+const KEY_CUR = 'tvc-laser-current', KEY_HIST = 'tvc-laser-history', KEY_OPT = 'tvc-laser-options', KEY_PEND = 'tvc-laser-pending', HIST_MAX = 20;
 const modeOf = run => (run?.mode === 'quick' ? 'quick' : 'full');
-const seqOf = run => SEQS[modeOf(run)];
-const dirsOf = run => DIRS[modeOf(run)];
+const legacy = run => modeOf(run) === 'full' && ['X', 'Y'].some(a => run?.meas?.[a]?.length === SEQ8.length);
+const seqOf = run => (modeOf(run) === 'quick' ? SEQS.quick : legacy(run) ? SEQ8 : SEQS.full);
+const dirsOf = run => (modeOf(run) === 'quick' ? QUICK_DIRS : seqOf(run).map((_, i, s) => (i < s.length / 2 ? 'up' : 'down')));
+const hasCheck = run => modeOf(run) === 'full';          // full runs end with a 0° check dot
 
 // ---------- Storage (this browser only; a download is the real record) ----------
 function load(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
 function store(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
 
+// ---------- Formatting ----------
+const DASH = '—';
+const sdeg = v => (v == null || !Number.isFinite(v) ? DASH : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '°');
+const cmdLabel = c => `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(c)}°`;
+
 // ---------- Results ----------
-function axisStats(meas, mode) {
-  const seq = SEQS[mode], n = seq.length;
+function axisStats(meas, seq, dirs, mode, check) {
+  const n = seq.length;
   if (!meas || meas.length !== n || meas.some(v => v == null)) return null;
-  let err = 0, back = 0;
-  for (let i = 0; i < n; i++) err = Math.max(err, Math.abs(meas[i] - seq[i]));
-  let gp, gm;
+  let err = 0, errAt = 0, back = 0;
+  for (let i = 0; i < n; i++) { const e = Math.abs(meas[i] - seq[i]); if (e > err) { err = e; errAt = i; } }
+  const at = (c, d) => meas[seq.findIndex((s, i) => s === c && dirs[i] === d)];
+  let gp, gm, zero, drift = null;
   if (mode === 'quick') {
     back = Math.abs(meas[2] - meas[4]);                     // 0 from above vs 0 from below
+    zero = (meas[0] + meas[2] + meas[4]) / 3;
     gp = (meas[1] - meas[0]) / 6; gm = (meas[3] - meas[2]) / -6;
   } else {
-    for (let i = 0; i < 9; i++) back = Math.max(back, Math.abs(meas[i] - meas[n - 1 - i]));   // same command, up vs down
-    const z = (meas[4] + meas[13]) / 2;
-    gp = ((meas[7] + meas[10]) / 2 - z) / 6; gm = ((meas[1] + meas[16]) / 2 - z) / -6;   // ±6 up and down, from the zero
+    for (let i = 0; i < n / 2; i++) back = Math.max(back, Math.abs(meas[i] - meas[n - 1 - i]));   // same command, up vs down
+    zero = (at(0, 'up') + at(0, 'down')) / 2;
+    gp = ((at(6, 'up') + at(6, 'down')) / 2 - zero) / 6; gm = ((at(-6, 'up') + at(-6, 'down')) / 2 - zero) / -6;   // ±6, from the zero
+    if (check != null) drift = Math.abs(check - at(0, 'up'));   // both 0° dots approached from below
   }
-  return { err, back, gp, gm, gain: (gp + gm) / 2, pass: err <= LIMIT_ERR + 1e-9 && back <= LIMIT_BACKLASH + 1e-9 };
+  return { err, errAt, back, gp, gm, zero, drift, gain: (gp + gm) / 2, pass: err <= LIMIT_ERR + 1e-9 && back <= LIMIT_BACKLASH + 1e-9 };
 }
-const runStats = (run, a) => axisStats(run.meas[a], modeOf(run));
+const runStats = (run, a) => axisStats(run.meas[a], seqOf(run), dirsOf(run), modeOf(run), run.check?.[a]);
 function verdict(run) {
   const s = ['X', 'Y'].map(a => runStats(run, a));
   if (s.every(v => !v)) return null;
@@ -60,6 +72,32 @@ const ratioFor = (run, a, s) => {
   const cur = a === 'X' ? run.cfg?.spg : (run.cfg?.spgy ?? run.cfg?.spg);
   return cur && s && s.gain > 0.2 ? cur / s.gain : null;
 };
+// What to do about it, most useful first
+function advice(run) {
+  const out = [];
+  const seq = seqOf(run), dirs = dirsOf(run);
+  for (const a of ['X', 'Y']) {
+    const s = runStats(run, a);
+    if (!s) continue;
+    const r = ratioFor(run, a, s), before = out.length;
+    if (s.drift != null && s.drift > DRIFT_MAX)
+      out.push(`${a}: the 0° check dot landed ${s.drift.toFixed(2)}° from the first 0° dot, so the rocket or the paper moved during the axis and every point is off by up to that much. Tape both down and run ${a} again.`);
+    if (Math.abs(s.zero) > 0.5)
+      out.push(`${a}: the centre sits ${sdeg(s.zero)} from the zero mark. Re-do the ${a} servo centre in Calibrate (or re-mark zero if the paper moved).`);
+    if (Math.abs(s.gp - s.gm) > 0.1) {
+      const weak = s.gp < s.gm ? '+' : '−';
+      out.push(`${a}: the ${weak}${a} side travels less (gain + ${s.gp.toFixed(2)}, − ${s.gm.toFixed(2)}). Something limits that side: the gimbal touching the mount${a === 'X' ? ' (X clears only +10°)' : ''}, the linkage binding near that end, or a horn slipping on its spline. Move it there by hand with the 12 V off and feel for it.`);
+    }
+    if (Math.abs(s.gain - 1) > 0.08 && r)
+      out.push(`${a}: it moves ${s.gain.toFixed(2)}× the command on average. Set Linkage ratio ${a} to ${r.toFixed(1)} in Calibrate → Review, save, then run Quick to confirm.`);
+    if (s.back > LIMIT_BACKLASH)
+      out.push(`${a}: ${s.back.toFixed(2)}° of backlash (the same command lands differently going up and coming down). That is slop in the linkage: tighten the horn screw, check the ball links or clevis holes for play, and check the gimbal pivot screws.`);
+    if (s.err > LIMIT_ERR && out.length === before)
+      out.push(`${a}: the worst point is ${cmdLabel(seq[s.errAt])} coming ${dirs[s.errAt]} (${sdeg(run.meas[a][s.errAt] - seq[s.errAt])} off). Check that dot's measurement, then move the gimbal there by hand and feel for binding.`);
+  }
+  if (!out.length && verdict(run) === 'PASS') out.push('Nothing to fix. Download the CSV for the run sheet.');
+  return out;
+}
 function csv(run) {
   const rows = ['axis,cmd_deg,meas_deg,dir'], seq = seqOf(run), dirs = dirsOf(run);
   for (const a of ['X', 'Y']) {
@@ -75,20 +113,22 @@ const stamp = t => {
 };
 const surfName = run => (run.surface === 'floor' ? 'floor' : 'wall');
 function summary(run) {
-  const c = run.cfg;
+  const c = run.cfg, n = seqOf(run).length;
   const lines = [
-    `CT-1 laser gimbal test (${modeOf(run) === 'quick' ? 'quick, 5 points' : 'full, 22 points'}), ${stamp(run.t)}`,
+    `CT-1 laser gimbal test (${modeOf(run) === 'quick' ? 'quick, 5 points' : `full, ${n} points`}), ${stamp(run.t)}`,
     `Firmware v${run.fw} · ${surfName(run)} ${run.dist} mm from the gimbal pivot`,
-    c ? `Calibration: XC ${c.xc} YC ${c.yc} · XD ${c.xd > 0 ? '+1' : '-1'} YD ${c.yd > 0 ? '+1' : '-1'} · SPG X ${c.spg} Y ${c.spgy ?? c.spg} · SWAP ${c.swap} (${c.state})` : '',
+    c ? `Calibration: XC ${c.xc} YC ${c.yc} · XD ${c.xd > 0 ? '+1' : '-1'} YD ${c.yd > 0 ? '+1' : '-1'} · SPG X ${c.spg} Y ${c.spgy ?? c.spg} · SWAP ${c.swap} (${c.state})` : null,
   ];
   for (const a of ['X', 'Y']) {
     const s = runStats(run, a), r = ratioFor(run, a, s);
-    lines.push(s ? `Axis ${a}: max error ${s.err.toFixed(2)}° (≤ ${LIMIT_ERR}) · backlash ${s.back.toFixed(2)}° (≤ ${LIMIT_BACKLASH}) · gain + ${s.gp.toFixed(2)} − ${s.gm.toFixed(2)}${r ? ` (ratio for 1.0: ${r.toFixed(1)})` : ''} · ${s.pass ? 'PASS' : 'FAIL'}`
+    lines.push(s ? `Axis ${a}: max error ${s.err.toFixed(2)}° (≤ ${LIMIT_ERR}) · backlash ${s.back.toFixed(2)}° (≤ ${LIMIT_BACKLASH}) · gain + ${s.gp.toFixed(2)} − ${s.gm.toFixed(2)}${r ? ` (ratio for 1.0: ${r.toFixed(1)})` : ''} · centre ${sdeg(s.zero)}${s.drift != null ? ` · 0° check ${s.drift.toFixed(2)}°` : ''} · ${s.pass ? 'PASS' : 'FAIL'}`
                  : `Axis ${a}: not tested`);
   }
   const v = verdict(run);
   lines.push(`Overall: ${v === 'PART' ? 'incomplete (one axis)' : v ?? 'not tested'}`);
-  return lines.filter(Boolean).join('\n');
+  const adv = advice(run);
+  if (adv.length) lines.push('', 'To do:', ...adv.map(t => `- ${t}`));
+  return lines.filter(l => l != null).join('\n');
 }
 function download(run) {
   const a = document.createElement('a');
@@ -103,23 +143,39 @@ export function initLaser({ send, link, calib }) {
   let open = false, tab = 0;
   let cfg = null, calOn = false;
   let lean = null, lean0 = null;          // IMU lean now {x, y} (after the level trim), and at the start of the axis
-  let opt = { mode: 'quick', surface: 'floor', ...load(KEY_OPT, {}) };
-  // The test being run. meas[axis] = the measured angles (deg) or null.
-  const newRun = () => ({ id: Date.now(), t: Date.now(), dist: run?.dist || 1000, fw: '', cfg: null, mode: opt.mode, surface: opt.surface, meas: { X: null, Y: null } });
+  let opt = { mode: 'quick', surface: 'floor', entry: 'later', ...load(KEY_OPT, {}) };
+  // The test being run. meas[axis] = the measured angles (deg) or null; check[axis] = the 0° check dot (full).
+  const newRun = () => ({ id: Date.now(), t: Date.now(), dist: run?.dist || 1000, fw: '', cfg: null, mode: opt.mode, surface: opt.surface, meas: { X: null, Y: null }, check: {} });
   let run = null;
   run = load(KEY_CUR, null);
   if (!run?.meas) run = newRun();
   if (!run.mode) run.mode = 'full';       // runs saved before Quick existed
+  if (!run.check) run.check = {};
   let history = load(KEY_HIST, []);
   // Live state of a running axis
   let axis = 'X';
-  let phase = 'idle';      // idle | pre (going to the start) | moving | settling | ready | done | error
-  let idx = 0, redo = false, note = '', copied = 0;
-  let work = null;         // the axis being measured; replaces run.meas[axis] only once all points are in
+  // idle | pre (moving to the point before the next one) | moving | settling | ready | measure (typing the marks in)
+  // | paused (link lost / Nano restarted) | done | error
+  let phase = 'idle';
+  let idx = 0, redo = false, note = '', copied = 0, preNext = 0, sure = false;
+  let work = null;         // the axis being measured (deg, check dot last); replaces run.meas[axis] once all are in
+  let laterMm = null;      // Mark first: the typed distances, one per dot
+  let entry = opt.entry === 'now' ? 'now' : 'later';   // fixed while an axis runs
   let settleTimer = 0, replyTimer = 0;
   let mmText = '';
   let distMsg = null;      // { text, warn } after the distance field is edited
   const SEQ = () => seqOf(run), N = () => SEQ().length, DIR = i => dirsOf(run)[i];
+  const P = () => N() + (hasCheck(run) ? 1 : 0);          // points to visit, check dot included
+  const cmdAt = i => (i < N() ? SEQ()[i] : 0);
+  const isCheck = i => hasCheck(run) && i === N();
+  const dirAt = i => (isCheck(i) ? 'up' : DIR(i));
+
+  // Mark first: the dots already made survive a reload or closing the panel
+  const pend = load(KEY_PEND, null);
+  if (pend && pend.id === run.id && Array.isArray(pend.mm) && pend.mm.length === P()) {
+    axis = pend.axis; entry = 'later'; laterMm = pend.mm; phase = 'measure';
+  }
+  const savePend = () => store(KEY_PEND, phase === 'measure' ? { id: run.id, axis, mm: laterMm } : null);
 
   $('lzDist').value = run.dist;
 
@@ -127,6 +183,8 @@ export function initLaser({ send, link, calib }) {
   function handle(line) {
     const p = line.split(',');
     if (p[0] === 'CFG' && p.length >= 10) {
+      // CFG arrives at boot (or on GET, which this panel only sends on opening). Mid-axis it means the Nano restarted.
+      if (running()) pause('The Nano restarted mid-axis (usually a power dip when the servos pull hard). Check the servo plugs and the 5 V, then Resume.');
       cfg = { xc: +p[1], yc: +p[2], xd: +p[3], yd: +p[4], tx: +p[5], ty: +p[6], spg: +p[7], swap: +p[8], state: p[9],
               spgy: p.length >= 13 ? +p[12] : +p[7] };   // Y linkage ratio, v1.11.0+
       if (open && !calOn) send('CAL');
@@ -139,8 +197,12 @@ export function initLaser({ send, link, calib }) {
   }
   function onLink() {
     cfg = null; calOn = false; lean = null;
-    if (phase !== 'idle' && phase !== 'done') { stopTimers(); phase = 'idle'; note = 'Link lost. That axis was stopped; start it again.'; }
+    if (running()) pause('Link lost. Reconnect, then Resume: it carries on from this point.');
     if (open) render();
+  }
+  function pause(msg) {
+    stopTimers(); calOn = false; redo = false; mmText = '';
+    phase = 'paused'; note = msg;
   }
 
   // ---------- Moving the gimbal ----------
@@ -150,61 +212,114 @@ export function initLaser({ send, link, calib }) {
     clearTimeout(replyTimer);
     replyTimer = setTimeout(() => fail('No reply from the Nano. This test needs firmware v1.14.0 or newer (firmware/nano_tvc).'), REPLY_MS);
   }
+  const gimAxis = c => (axis === 'X' ? gim(c, 0) : gim(0, c));
   function fail(msg) { stopTimers(); phase = 'error'; note = msg; render(); }
   function goPoint(i) {
-    idx = i; phase = 'moving'; redo = false; mmText = '';
-    const c = SEQ()[i];
-    if (axis === 'X') gim(c, 0); else gim(0, c);
+    idx = i; phase = 'moving'; redo = false; mmText = ''; sure = false;
+    gimAxis(cmdAt(i));
+    render();
+  }
+  // Reach point i the way the sequence does: from the point before it (or from the centre for the first)
+  function goFrom(i) {
+    preNext = i; phase = 'pre'; redo = false; mmText = ''; sure = false;
+    gimAxis(i === 0 ? 0 : cmdAt(i - 1));
     render();
   }
   function arrived() {
     clearTimeout(replyTimer);
-    if (phase === 'pre') { goPoint(0); return; }
+    if (phase === 'pre') { goPoint(preNext); return; }
     if (phase !== 'moving') return;
     phase = 'settling';
     settleTimer = setTimeout(() => { phase = 'ready'; render(); focusInput(); }, SETTLE_MS);
   }
-  function focusInput() { if (open && tab === 1) setTimeout(() => $('lzMm').focus(), 0); }
+  function focusInput() {
+    if (!open || tab !== 1) return;
+    setTimeout(() => {
+      if (phase === 'ready' && entry === 'now') $('lzMm').focus();
+      else if (phase === 'ready') $('lzRec').focus();
+      else if (phase === 'measure') panel.querySelector('#lzLaterRows input:placeholder-shown')?.focus();
+    }, 0);
+  }
 
   function start(a) {
     if (!calOn) return;
     axis = a;
     if (run.meas.X == null && run.meas.Y == null) { run.t = Date.now(); run.fw = link().fw; run.cfg = cfg && { ...cfg }; run.mode = opt.mode; run.surface = opt.surface; }
     commitDist();
-    work = Array(N()).fill(null);
+    entry = opt.entry === 'now' ? 'now' : 'later';
+    work = Array(P()).fill(null);
     lean0 = lean && { ...lean };
-    note = ''; phase = 'pre';
-    gim(0, 0);   // from the centre (full: then out to -10, as the limit stops us approaching -10 from below)
-    render();
+    note = '';
+    goFrom(0);   // from the centre (full: then out to −10, as the limit stops us approaching −10 from below)
+  }
+  function resume() {
+    if (!calOn) return;
+    note = '';
+    goFrom(idx);
   }
   function stop() {
     stopTimers();
-    if (phase !== 'idle' && phase !== 'done') send('GIM 0 0');
-    phase = 'idle'; note = 'Stopped. Nothing from that run was kept.'; redo = false; work = null;
+    if (running()) send('GIM 0 0');
+    phase = 'idle'; note = 'Stopped. Nothing from that axis was kept.'; redo = false; work = null; laterMm = null;
+    savePend();
     render();
   }
 
   const degFromMm = mm => Math.round(Math.atan(mm / run.dist) * 180 / Math.PI * 100) / 100;
-  const parseMm = () => {
-    const t = mmText.trim().replace('−', '-').replace(',', '.');
+  const parseText = text => {
+    const t = String(text ?? '').trim().replace('−', '-').replace(',', '.');
     if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
     return Number(t);
   };
+  const parseMm = () => parseText(mmText);
+  const typo = (deg, i) => deg != null && Math.abs(deg - cmdAt(i)) > TYPO_DEG;
+
+  // Type as you go: one value, then the gimbal moves on
   function record() {
     const mm = parseMm();
     if (phase !== 'ready' || mm == null) return;
-    const deg = degFromMm(mm);
-    if (redo) { work[idx - 1] = deg; redo = false; mmText = ''; render(); focusInput(); return; }
+    const deg = degFromMm(mm), at = redo ? idx - 1 : idx;
+    if (typo(deg, at) && !sure) { sure = true; render(); return; }   // second Enter keeps it
+    sure = false;
+    if (redo) { work[at] = deg; redo = false; mmText = ''; render(); focusInput(); return; }
     work[idx] = deg;
-    if (idx + 1 < N()) { goPoint(idx + 1); return; }
-    // Axis done: back to centre and keep it
+    if (idx + 1 < P()) { goPoint(idx + 1); return; }
+    finishAxis();
+  }
+  // Mark first: just the dot, then the next point
+  function markNext() {
+    if (phase !== 'ready' || entry !== 'later') return;
+    note = '';
+    if (idx + 1 < P()) { goPoint(idx + 1); return; }
     send('GIM 0 0');
-    run.meas[axis] = work; work = null;
+    phase = 'measure'; laterMm = Array(P()).fill(''); sure = false; note = '';
+    savePend();
+    render(); focusInput();
+  }
+  function saveLater() {
+    if (phase !== 'measure') return;
+    const degs = laterMm.map(t => { const mm = parseText(t); return mm == null ? null : degFromMm(mm); });
+    if (degs.some(v => v == null)) return;
+    if (degs.some((d, i) => typo(d, i)) && !sure) { sure = true; render(); return; }
+    work = degs;
+    laterMm = null;
+    finishAxis();
+  }
+  function finishAxis() {
+    if (phase !== 'measure') send('GIM 0 0');
+    run.meas[axis] = work.slice(0, N());
+    if (hasCheck(run)) run.check[axis] = work[N()]; else delete run.check[axis];
+    work = null; sure = false;
     phase = 'done'; note = '';
+    savePend();
     archive();
     render();
   }
-  function startRedo() { if (phase === 'ready' && idx > 0) { redo = !redo; mmText = ''; render(); focusInput(); } }
+  function startRedo() {
+    if (phase !== 'ready' || idx === 0) return;
+    if (entry === 'later') { note = 'Cross out the last dot; the gimbal goes back to make it again.'; goFrom(idx - 1); return; }
+    redo = !redo; mmText = ''; sure = false; render(); focusInput();
+  }
 
   function save() { store(KEY_CUR, run); }
   // Every finished axis also updates this test's entry in the history
@@ -216,8 +331,8 @@ export function initLaser({ send, link, calib }) {
     save();
   }
   function newTest() {
-    stopTimers(); phase = 'idle'; note = ''; redo = false;
-    run = newRun(); distMsg = null; save();
+    stopTimers(); phase = 'idle'; note = ''; redo = false; work = null; laterMm = null;
+    run = newRun(); distMsg = null; save(); savePend();
     tab = 0; render();
   }
 
@@ -229,23 +344,29 @@ export function initLaser({ send, link, calib }) {
     $('lzBtn').classList.add('on');
     if (cfg && !calOn) send('CAL');
     else if (link().port && !cfg) send('GET');
+    if (phase === 'measure') tab = 1;
     render();
   }
   function hide() {
-    if (phase !== 'idle' && phase !== 'done' && phase !== 'error') stop();
+    if (running() || phase === 'paused') stop();      // the marks typed in (measure) are kept
     stopTimers();
     open = false;
     panel.hidden = true;
     $('lzBtn').classList.remove('on');
     if (calOn) send('RUN');   // back to flight mode; RUN also centres and ends GIM
     calOn = false;
-    if (phase !== 'idle') phase = 'idle';
+    if (phase !== 'idle' && phase !== 'measure') phase = 'idle';
   }
   $('lzBtn').onclick = () => (open ? hide() : show());
   $('lzClose').onclick = hide;
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) hide(); });
+  document.addEventListener('keydown', e => {
+    if (!open) return;
+    if (e.key === 'Escape') { hide(); return; }
+    // Space marks the dot (Mark first), unless typing in a field
+    if (e.key === ' ' && tab === 1 && phase === 'ready' && entry === 'later' && !e.target.closest?.('input, select, textarea')) { e.preventDefault(); markNext(); }
+  });
 
-  function go(t) { tab = Math.max(0, Math.min(2, t)); render(); if (tab === 1 && phase === 'ready') focusInput(); }
+  function go(t) { tab = Math.max(0, Math.min(2, t)); render(); focusInput(); }
   panel.querySelectorAll('#lzTabs button').forEach(b => { b.onclick = () => go(+b.dataset.tab); });
   $('lzBack').onclick = () => go(tab - 1);
   $('lzNext').onclick = () => (tab === 2 ? hide() : go(tab + 1));
@@ -260,10 +381,14 @@ export function initLaser({ send, link, calib }) {
     if (distLocked()) return;
     opt.surface = run.surface = b.dataset.lzsurf; store(KEY_OPT, opt); save(); render();
   }; });
+  panel.querySelectorAll('[data-lzentry]').forEach(b => { b.onclick = () => {
+    if (busy()) return;
+    opt.entry = entry = b.dataset.lzentry; store(KEY_OPT, opt); render();
+  }; });
   // Pivot distance. It is fixed for a test once an axis has been measured with it (the angles depend on it),
   // and the field never quietly rewrites what was typed: a bad entry is explained and the old value kept.
   const DIST_MIN = 200, DIST_MAX = 5000;
-  const distLocked = () => running() || !!(run.meas.X || run.meas.Y);
+  const distLocked = () => busy() || !!(run.meas.X || run.meas.Y);
   function checkDist(text) {
     const t = String(text).trim().replace(',', '.');
     if (!t) return { err: 'Type the distance in mm.' };
@@ -287,18 +412,32 @@ export function initLaser({ send, link, calib }) {
   };
   $('lzDist').onchange = commitDist;
   $('lzDist').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('lzDist').blur(); } };
-  $('lzCentre').onclick = () => { if (phase === 'idle' || phase === 'done' || phase === 'error') { phase = 'idle'; send('GIM 0 0'); } };
-  $('lzShowX').onclick = () => { if (phase === 'idle' || phase === 'done' || phase === 'error') { phase = 'idle'; send('GIM 6 0'); } };
-  $('lzShowY').onclick = () => { if (phase === 'idle' || phase === 'done' || phase === 'error') { phase = 'idle'; send('GIM 0 6'); } };
+  const freeToShow = () => phase === 'idle' || phase === 'done' || phase === 'error';
+  $('lzCentre').onclick = () => { if (freeToShow()) { phase = 'idle'; send('GIM 0 0'); } };
+  $('lzShowX').onclick = () => { if (freeToShow()) { phase = 'idle'; send('GIM 6 0'); } };
+  $('lzShowY').onclick = () => { if (freeToShow()) { phase = 'idle'; send('GIM 0 6'); } };
   // Measure
   panel.querySelectorAll('[data-lzaxis]').forEach(b => {
-    b.onclick = () => { if (phase === 'idle' || phase === 'done' || phase === 'error') { axis = b.dataset.lzaxis; phase = 'idle'; note = ''; render(); } };
+    b.onclick = () => { if (freeToShow()) { axis = b.dataset.lzaxis; phase = 'idle'; note = ''; render(); } };
   });
-  $('lzStart').onclick = () => (['pre', 'moving', 'settling', 'ready'].includes(phase) ? stop() : start(axis));
-  $('lzMm').oninput = e => { mmText = e.target.value; render(); };
+  $('lzStart').onclick = () => (phase === 'paused' ? resume() : busy() ? stop() : start(axis));
+  $('lzMm').oninput = e => { mmText = e.target.value; sure = false; render(); };
   $('lzMm').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); record(); } };
-  $('lzRec').onclick = record;
-  $('lzRedo').onclick = startRedo;
+  $('lzRec').onclick = () => (phase === 'measure' ? saveLater() : entry === 'later' ? markNext() : record());
+  $('lzRedo').onclick = () => (phase === 'paused' ? stop() : startRedo());
+  // Mark first: the table of dots
+  $('lzLaterRows').addEventListener('input', e => {
+    const i = +e.target.dataset.i;
+    if (!laterMm || !Number.isInteger(i)) return;
+    laterMm[i] = e.target.value; sure = false;
+    savePend(); render();
+  });
+  $('lzLaterRows').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault();
+    const next = panel.querySelector(`#lzLaterRows input[data-i="${+e.target.dataset.i + 1}"]`);
+    if (next) next.focus(); else saveLater();
+  });
   // Results
   $('lzCsv').onclick = () => download(run);
   $('lzCopy').onclick = async () => {
@@ -313,9 +452,6 @@ export function initLaser({ send, link, calib }) {
   };
 
   // ---------- Render ----------
-  const DASH = '—';
-  const sdeg = v => (v == null || !Number.isFinite(v) ? DASH : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '°');
-  const cmdLabel = c => `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(c)}°`;
   const fwOld = fw => {
     const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(fw || '');
     if (!m) return false;
@@ -325,8 +461,41 @@ export function initLaser({ send, link, calib }) {
   };
   function setText(id, t) { const el = $(id); if (el.textContent !== t) el.textContent = t; }
   function setHtml(id, h) { const el = $(id); if (el.innerHTML !== h) el.innerHTML = h; }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const running = () => ['pre', 'moving', 'settling', 'ready'].includes(phase);
+  const busy = () => running() || phase === 'paused' || phase === 'measure';
   const leanMoved = () => (lean && lean0 ? Math.max(Math.abs(lean.x - lean0.x), Math.abs(lean.y - lean0.y)) : 0);
+  const pointName = i => (isCheck(i) ? '0° check' : `${axis} ${cmdLabel(cmdAt(i))}`);
+  // Live values of the axis in progress (deg), for the dots and the charts
+  const liveWork = () => {
+    if (phase === 'measure' && laterMm) return laterMm.map(t => { const mm = parseText(t); return mm == null ? null : degFromMm(mm); });
+    return work;
+  };
+
+  function renderLater() {
+    const box = $('lzLater'), on = phase === 'measure' && !!laterMm;
+    box.hidden = !on;
+    if (!on) { box.dataset.key = ''; return; }
+    const key = `${run.id}-${axis}-${laterMm.length}-${run.dist}`;
+    if (box.dataset.key !== key) {        // build once per axis, so typing keeps focus
+      box.dataset.key = key;
+      $('lzLaterRows').innerHTML = laterMm.map((t, i) =>
+        `<tr><td>${i + 1}</td><td>${esc(pointName(i))} <small>${isCheck(i) ? 'from below' : dirAt(i)}</small></td>` +
+        `<td><input data-i="${i}" type="text" inputmode="decimal" autocomplete="off" placeholder="mm" value="${esc(t)}"></td>` +
+        `<td data-deg="${i}">${DASH}</td><td data-err="${i}"></td></tr>`).join('');
+    }
+    laterMm.forEach((t, i) => {
+      const mm = parseText(t), deg = mm == null ? null : degFromMm(mm);
+      const d = box.querySelector(`[data-deg="${i}"]`), e = box.querySelector(`[data-err="${i}"]`);
+      const dt = deg == null ? DASH : sdeg(deg), et = deg == null ? '' : isCheck(i) ? '' : sdeg(deg - cmdAt(i));
+      if (d.textContent !== dt) d.textContent = dt;
+      if (e.textContent !== et) e.textContent = et;
+      const cls = deg == null || isCheck(i) ? '' : typo(deg, i) ? 'warn' : Math.abs(deg - cmdAt(i)) <= LIMIT_ERR ? 'ok' : 'bad';
+      e.className = d.className = cls;
+      const inp = box.querySelector(`input[data-i="${i}"]`);
+      if (document.activeElement !== inp && inp.value !== t) inp.value = t;
+    });
+  }
 
   function render() {
     if (!open) return;
@@ -335,13 +504,14 @@ export function initLaser({ send, link, calib }) {
     if (!L.port) msg = L.demo ? 'The laser test needs the real Arduino. Stop the demo and connect it.' : 'Connect the Arduino to run the laser test.';
     else if (fwOld(L.fw)) msg = `Firmware v${L.fw} can't run the laser test. Upload firmware v1.14.0 or newer (firmware/nano_tvc): it moves the gimbal to ±10°.`;
     else if (!cfg) msg = 'Waiting for the Nano. It restarts when the port opens and takes about 5 s to boot (keep the rocket still).';
-    // Results stay readable offline
+    // Results, and typing in marks already made, work offline. A paused axis shows why it paused.
+    const offline = tab === 2 || phase === 'measure' || (phase === 'paused' && tab === 1);
     $('lzMsg').textContent = msg;
-    $('lzMsg').hidden = !msg || tab === 2;
-    $('lzBody').hidden = !!msg && tab !== 2;
+    $('lzMsg').hidden = !msg || tab === 2 || phase === 'measure';
+    $('lzBody').hidden = !!msg && !offline;
 
     const mode = modeOf(run), quick = mode === 'quick', floor = run.surface === 'floor', surf = floor ? 'floor' : 'wall';
-    const seq = SEQ(), n = seq.length;
+    const seq = SEQ(), n = seq.length, later = entry === 'later';
     const v = verdict(run);
     setText('lzState', v === 'PASS' ? 'Pass' : v === 'FAIL' ? 'Fail' : v === 'PART' ? '1 of 2 axes' : 'CT-1');
     $('lzState').className = v === 'PASS' ? 'ok' : v === 'FAIL' ? 'bad' : '';
@@ -352,16 +522,19 @@ export function initLaser({ send, link, calib }) {
     setText('lzNext', tab === 2 ? 'Close' : 'Next');
 
     // Setup
-    const idle = !running();
+    const idle = !busy();
     const locked = distLocked();
     panel.querySelectorAll('[data-lzmode]').forEach(b => { b.classList.toggle('on', b.dataset.lzmode === mode); b.disabled = locked; });
     panel.querySelectorAll('[data-lzsurf]').forEach(b => { b.classList.toggle('on', b.dataset.lzsurf === surf); b.disabled = locked; });
+    panel.querySelectorAll('[data-lzentry]').forEach(b => { b.classList.toggle('on', b.dataset.lzentry === entry); b.disabled = !idle; });
     setHtml('lzAim', floor
-      ? 'Rocket on the rig, nozzle down, hanging straight (Lean below near 0°). <b>Tape it so it can\'t swing</b> on the pivot. Lay a sheet of paper on the floor under the nozzle. Measure from the <b>gimbal pivot</b> (where the pivot screw axes cross) down to the floor, <b>not from the laser tip</b>.'
-      : 'Square the rocket to a flat wall. Measure from the <b>gimbal pivot</b> (where the pivot screw axes cross) to the wall, <b>not from the laser tip</b>.');
+      ? 'Rocket on the rig, nozzle down, hanging straight (Lean below near 0°). <b>Tape it so it can\'t swing</b> on the pivot. Tape a sheet of paper to the floor under the nozzle. Measure from the <b>gimbal pivot</b> (where the pivot screw axes cross) down to the floor, <b>not from the laser tip</b>.'
+      : 'Square the rocket to a flat wall and tape the paper to it. Measure from the <b>gimbal pivot</b> (where the pivot screw axes cross) to the wall, <b>not from the laser tip</b>.');
     setText('lzDistLbl', `Gimbal pivot to ${surf}`);
-    setText('lzPlan', quick ? 'Quick: 0, +6°, 0, −6°, 0 per axis. 10 marks in all, about 5 minutes. Gives error, backlash (the two returns to 0) and the gain on each side.'
-      : 'Full: −10° → +10° and back in 2° steps per axis. 44 marks in all. Gives the whole curve.');
+    setText('lzPlan', (quick ? 'Quick: 0, +6°, 0, −6°, 0 per axis. 10 dots in all, about 3 minutes. Gives error, backlash (the two returns to 0) and the gain on each side.'
+      : `Full: −10° → +10° and back in 2° steps, then a 0° check dot. ${2 * (n + 1)} dots in all. Gives the whole curve, and the check dot shows whether anything moved.`) +
+      (later ? ' Mark first: you only dot the paper as it steps (Space = next) and measure the dots afterwards, so number each dot as you make it.'
+        : ' Type as you go: measure each dot before the gimbal moves on.'));
     $('lzDist').disabled = locked;
     if (document.activeElement !== $('lzDist') && $('lzDist').value !== String(run.dist)) $('lzDist').value = run.dist;
     const ds = locked ? { text: `Locked at ${run.dist} mm: this test was measured with it. To change it, press New test on the Results tab.`, warn: false }
@@ -384,64 +557,97 @@ export function initLaser({ send, link, calib }) {
       b.querySelector('small').textContent = s ? (s.pass ? '✓ Pass' : '✗ Fail') : 'Not run';
       b.querySelector('small').className = s ? (s.pass ? 'ok' : 'bad') : '';
     });
-    setText('lzStart', running() ? 'Stop' : runStats(run, axis) ? `Run ${axis} again` : `Start ${axis}`);
-    $('lzStart').classList.toggle('primary', !running());
-    $('lzStart').disabled = !calOn && !running();
+    setText('lzStart', phase === 'paused' ? `Resume ${axis}` : phase === 'measure' ? 'Discard' : running() ? 'Stop' : runStats(run, axis) ? `Run ${axis} again` : `Start ${axis}`);
+    $('lzStart').classList.toggle('primary', !running() && phase !== 'measure');
+    $('lzStart').disabled = (phase === 'paused' || idle) && !calOn;
 
-    // Progress dots
-    const dotsHtml = quick ? '<span>Quick</span>' + '<i></i>'.repeat(5) : '<span>Up</span>' + '<i></i>'.repeat(9) + '<span>Down</span>' + '<i></i>'.repeat(9);
-    if ($('lzDots').dataset.mode !== mode) { $('lzDots').dataset.mode = mode; $('lzDots').innerHTML = dotsHtml; }
+    // Progress dots: one row up, one down (full; the check dot ends the down row), or one row (quick)
+    const pts = P(), half = quick ? pts : n / 2;
+    const dkey = `${mode}-${n}`;
+    if ($('lzDots').dataset.key !== dkey) {
+      $('lzDots').dataset.key = dkey;
+      $('lzDots').innerHTML = quick ? '<span>Quick</span>' + '<i></i>'.repeat(n)
+        : '<span>Up</span>' + '<i></i>'.repeat(half) + '<b></b><span>Down</span>' + '<i></i>'.repeat(half) + '<i class="chk"></i>';
+      $('lzDots').style.gridTemplateColumns = `38px repeat(${quick ? n : half + 1}, minmax(0, 1fr))`;
+    }
     $('lzDots').classList.toggle('quick', quick);
-    const m = running() ? work : run.meas[axis]?.length === n ? run.meas[axis] : null;
+    const lw = liveWork();
+    const m = busy() ? lw : run.meas[axis]?.length === n ? [...run.meas[axis], run.check?.[axis]] : null;
+    const marked = busy() && later && phase !== 'measure';
     $('lzDots').querySelectorAll('i').forEach((d, i) => {
       const val = m?.[i];
-      d.className = val == null ? '' : Math.abs(val - seq[i]) <= LIMIT_ERR ? 'ok' : 'bad';
+      const chk = isCheck(i);
+      d.className = (chk ? 'chk ' : '') + (marked ? (i < idx ? 'ok' : '') : val == null ? '' : chk ? 'ok' : Math.abs(val - cmdAt(i)) <= LIMIT_ERR ? 'ok' : 'bad');
       if (running() && i === (redo ? idx - 1 : idx)) d.classList.add('cur');
-      d.title = `${cmdLabel(seq[i])} ${DIR(i)}` + (val == null ? '' : ` → ${sdeg(val)}`);
+      if (phase === 'paused' && i === idx) d.classList.add('cur');
+      d.title = `${chk ? '0° check' : `${cmdLabel(cmdAt(i))} ${dirAt(i)}`}` + (val == null ? '' : ` → ${sdeg(val)}`);
     });
 
     // Prompt
-    const shown = redo ? idx - 1 : idx, c = seq[shown] ?? 0;
-    const cmdTxt = `${axis} ${cmdLabel(c)}`;
+    const shown = redo ? idx - 1 : idx;
+    const cmdTxt = pointName(shown), k = shown + 1;
+    const filled = laterMm ? laterMm.filter(t => parseText(t) != null).length : 0;
     const prompts = {
       idle: runStats(run, axis) ? `Axis ${axis} done` : `Ready for axis ${axis}`,
-      pre: 'Moving to the start…', moving: `Moving to ${cmdTxt}…`, settling: `${cmdTxt} · settling…`,
-      ready: redo ? `Re-measure ${cmdTxt}` : `Mark the dot · ${cmdTxt}`, done: `Axis ${axis} done`, error: 'Stopped',
+      pre: 'Moving…', moving: `Moving to ${cmdTxt}…`, settling: `${cmdTxt} · settling…`,
+      ready: redo ? `Re-measure ${cmdTxt}` : later ? `Dot ${k} · ${cmdTxt}` : `Mark the dot · ${cmdTxt}`,
+      measure: `Measure the ${pts} dots · ${filled} of ${pts}`,
+      paused: `Paused at dot ${idx + 1} · ${pointName(idx)}`,
+      done: `Axis ${axis} done`, error: 'Stopped',
     };
     setText('lzPrompt', prompts[phase]);
     $('lzPrompt').classList.toggle('dim', phase === 'moving' || phase === 'settling' || phase === 'pre');
     const other = axis === 'X' ? 'Y' : 'X';
     const subs = {
       idle: runStats(run, axis) ? '' : `Pivot to ${surf}: ${run.dist} mm. Centre the gimbal, check the zero mark, then press Start ${axis}. ` +
-        (quick ? 'It goes 0, +6°, 0, −6°, 0: 5 points.' : 'It steps −10° → +10° (up), then back down to −10°: 22 points.'),
+        (quick ? 'It goes 0, +6°, 0, −6°, 0: 5 dots.' : `It steps −10° → +10° (up), back down to −10°, then a 0° check dot: ${pts} dots.`),
       pre: '', moving: '', settling: '',
-      ready: redo ? `Type the distance for the mark you made at point ${shown + 1} (the gimbal has moved on).`
-        : `Point ${idx + 1} of ${n}${DIR(idx) === 'start' ? '' : ` · came ${DIR(idx)}`} · ${surf} ${run.dist} mm. Mark the dot, measure from the zero mark along ${axis} (+ is the side the dot went for +${axis}), type mm, press Enter.`,
+      ready: redo ? `Type the distance for the mark you made at dot ${k} (the gimbal has moved on).`
+        : later ? `Make dot ${k} and write ${k} next to it${isCheck(idx) ? ' (it should land on the first 0° dot)' : DIR(idx) === 'start' ? '' : ` · came ${DIR(idx)}`}. Then press Space or ${idx + 1 < pts ? 'Next dot' : 'Done marking'}.`
+        : `Dot ${k} of ${pts}${isCheck(idx) ? ' · it should land on the first 0° dot' : DIR(idx) === 'start' ? '' : ` · came ${DIR(idx)}`} · ${surf} ${run.dist} mm. Mark the dot, measure from the zero mark along ${axis} (+ is the side the dot went for +${axis}), type mm, press Enter.`,
+      measure: `The gimbal is back at centre and the Nano isn't needed now. Measure each numbered dot from the zero mark along ${axis} (+ is the side the dot went for +${axis}) and type the mm. Enter moves to the next row.`,
+      paused: '',
       done: runStats(run, other) ? 'Both axes done. See Results.' : `Now axis ${other}: pick it above and press Start ${other}.`,
       error: '',
     };
     setText('lzSub', note || subs[phase]);
-    $('lzSub').classList.toggle('cal-warn', phase === 'error' || !!note && phase !== 'done');
+    $('lzSub').classList.toggle('cal-warn', phase === 'error' || phase === 'paused' || (!!note && phase !== 'done' && phase !== 'pre' && phase !== 'moving'));
 
-    // Entry
+    // Entry: Type as you go only
     const ready = phase === 'ready';
+    $('lzEntry').hidden = later && !redo;
     $('lzEntry').classList.toggle('off', !ready);
     $('lzMm').disabled = !ready;
     if ($('lzMm').value !== mmText) $('lzMm').value = mmText;
-    const mm = parseMm(), deg = mm == null ? null : degFromMm(mm);
+    const mm = parseMm(), deg = mm == null ? null : degFromMm(mm), c = cmdAt(shown);
     setText('lzDeg', deg == null ? DASH : sdeg(deg));
-    setText('lzErr', deg == null ? '' : `error ${sdeg(deg - c)}`);
+    setText('lzErr', deg == null || isCheck(shown) ? '' : `error ${sdeg(deg - c)}`);
     $('lzErr').className = deg == null ? '' : Math.abs(deg - c) <= LIMIT_ERR ? 'ok' : 'bad';
+    renderLater();
+
+    // Warnings under the entry
     // Sign check: a negative command puts the dot on the − side. Warn (don't block) when the typed sign disagrees.
     // Lean check: the rocket moved on the pivot since the axis started, so the zero mark no longer holds.
-    const wrongSign = ready && mm != null && c !== 0 && Math.abs(deg) >= 0.3 && Math.sign(deg) !== Math.sign(c);
+    // Typo check: more than TYPO_DEG from the command needs a second Enter / Save.
+    const wrongSign = ready && !later && mm != null && c !== 0 && Math.abs(deg) >= 0.3 && Math.sign(deg) !== Math.sign(c);
     const moved = running() && leanMoved() > LEAN_MOVE;
-    setText('lzSign', [wrongSign ? `${c < 0 ? 'Negative' : 'Positive'} command, so the dot should be on the ${c < 0 ? '−' : '+'} side. Forgot the ${c < 0 ? 'minus' : 'sign'}? Check, then Enter anyway if it really is.` : '',
-      moved ? `The rocket has moved ${leanMoved().toFixed(1)}° on the pivot since this axis started, so the dots are off by about that much. Tape it still, then Stop and start the axis again.` : ''].filter(Boolean).join(' '));
-    $('lzRec').disabled = !ready || mm == null;
-    setText('lzRec', redo ? 'Replace' : idx === n - 1 ? 'Record & finish' : 'Record & next');
-    $('lzRedo').disabled = !ready || idx === 0;
-    setText('lzRedo', redo ? 'Cancel redo' : 'Redo last point');
+    const typoNow = ready && !later ? typo(deg, shown) : false;
+    const laterTypos = phase === 'measure' && laterMm ? laterMm.map((t, i) => { const v2 = parseText(t); return v2 != null && typo(degFromMm(v2), i) ? i + 1 : 0; }).filter(Boolean) : [];
+    setText('lzSign', [
+      typoNow ? `That is ${Math.abs(deg - c).toFixed(1)}° from the command. ${sure ? 'Press Enter again to keep it.' : 'Check the number (mm, signed).'}` : '',
+      wrongSign && !typoNow ? `${c < 0 ? 'Negative' : 'Positive'} command, so the dot should be on the ${c < 0 ? '−' : '+'} side. Forgot the ${c < 0 ? 'minus' : 'sign'}? Check, then Enter anyway if it really is.` : '',
+      laterTypos.length ? `Dot${laterTypos.length > 1 ? 's' : ''} ${laterTypos.join(', ')} ${laterTypos.length > 1 ? 'are' : 'is'} more than ${TYPO_DEG}° from the command (amber). Check ${laterTypos.length > 1 ? 'them' : 'it'}${sure ? ', then press Save again to keep them.' : ': a missing minus or a misread ruler?'}` : '',
+      moved ? `The rocket has moved ${leanMoved().toFixed(1)}° on the pivot since this axis started, so the dots are off by about that much. Tape it still, then Stop and start the axis again.` : '',
+    ].filter(Boolean).join(' '));
+
+    // Buttons
+    const allIn = phase === 'measure' && laterMm && laterMm.every(t => parseText(t) != null);
+    $('lzRec').disabled = phase === 'measure' ? !allIn : !ready || (!later || redo ? mm == null : false);
+    setText('lzRec', phase === 'measure' ? (sure && laterTypos.length ? 'Save anyway' : 'Save axis')
+      : later && !redo ? (idx + 1 < pts ? 'Next dot' : 'Done marking')
+      : redo ? 'Replace' : idx === pts - 1 ? 'Record & finish' : 'Record & next');
+    $('lzRedo').disabled = phase === 'paused' ? false : !ready || idx === 0;
+    setText('lzRedo', phase === 'paused' ? 'Discard axis' : redo ? 'Cancel redo' : 'Redo last point');
 
     // Results tables
     const cls = (v2, cmd) => (v2 == null ? '' : Math.abs(v2 - cmd) <= LIMIT_ERR ? '' : ' class="bad"');
@@ -458,7 +664,7 @@ export function initLaser({ send, link, calib }) {
       }
     } else {
       head = '<tr><th>Cmd</th><th class="x">X up</th><th class="x">X down</th><th class="y">Y up</th><th class="y">Y down</th></tr>';
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < n / 2; i++) {
         const cmd = seq[i], cells = [`<td>${cmdLabel(cmd)}</td>`];
         for (const a of ['X', 'Y']) {
           const mm2 = run.meas[a]?.length === n ? run.meas[a] : null, up = mm2?.[i], dn = mm2?.[n - 1 - i];
@@ -466,10 +672,12 @@ export function initLaser({ send, link, calib }) {
         }
         rows.push(`<tr>${cells.join('')}</tr>`);
       }
+      const ck = a => (run.check?.[a] == null ? DASH : sdeg(run.check[a]));
+      if (run.check?.X != null || run.check?.Y != null) rows.push(`<tr><td>0° check</td><td>${ck('X')}</td><td></td><td>${ck('Y')}</td><td></td></tr>`);
     }
     setHtml('lzHead', head);
     setHtml('lzRows', rows.join(''));
-    setText('lzAllSum', quick ? 'All 5 points per axis' : 'All 22 points per axis');
+    setText('lzAllSum', quick ? 'All 5 points per axis' : `All ${n} points per axis`);
     for (const a of ['X', 'Y']) {
       const s = runStats(run, a), r = ratioFor(run, a, s);
       setText(`lzE${a}`, s ? sdeg(s.err).replace('+', '') : DASH);
@@ -482,12 +690,16 @@ export function initLaser({ send, link, calib }) {
       $(`lzG${a}`).className = s && (Math.abs(s.gp - 1) > 0.1 || Math.abs(s.gm - 1) > 0.1) ? 'bad' : '';
       $(`lzV${a}`).className = 'cal-res ' + (s ? (s.pass ? 'ok' : 'bad') : '');
     }
-    setText('lzOverall', v === 'PASS' ? 'PASS: both axes within 1°' : v === 'FAIL' ? 'FAIL: see the red values' : v === 'PART' ? 'One axis done. Run the other one too.' : 'No axis measured yet.');
+    setText('lzOverall', v === 'PASS' ? 'PASS: both axes within 1°' : v === 'FAIL' ? 'FAIL: see what to fix' : v === 'PART' ? 'One axis done. Run the other one too.' : 'No axis measured yet.');
     $('lzOverall').className = 'lz-overall ' + (v === 'PASS' ? 'ok' : v === 'FAIL' ? 'bad' : '');
+    const adv = advice(run);
+    $('lzAdvBox').hidden = !adv.length;
+    setHtml('lzAdv', adv.map(t => `<li>${esc(t)}</li>`).join(''));
+    setText('lzAdvLbl', v === 'PASS' && adv.length === 1 ? 'Next' : 'What to fix');
     setText('lzMeta', run.fw ? `${stamp(run.t)} · ${quick ? 'quick' : 'full'} · firmware v${run.fw} · ${surf} ${run.dist} mm` : '');
     $('lzCsv').disabled = $('lzCopy').disabled = !v;
     setText('lzCopy', Date.now() - copied < 1500 ? 'Copied ✓' : 'Copy summary');
-    $('lzNew').disabled = running();
+    $('lzNew').disabled = busy();
 
     const hist = history.map(h => {
       const hv = verdict(h);
@@ -497,7 +709,7 @@ export function initLaser({ send, link, calib }) {
     setHtml('lzHist', hist || '<li class="empty">No finished runs yet.</li>');
   }
 
-  // For the Tests charts: the sequence, the approach direction of each point, the runs
-  const data = () => ({ seq: SEQ(), dirs: dirsOf(run), run, work, axis, running: running() });
+  // For the Tests charts: the sequence, the approach direction of each point, the runs (check dot left out)
+  const data = () => ({ seq: SEQ(), dirs: dirsOf(run), run, work: liveWork()?.slice(0, N()) ?? null, axis, running: busy() });
   return { handle, onLink, isOpen: () => open, close: hide, data, refresh: () => open && render() };
 }

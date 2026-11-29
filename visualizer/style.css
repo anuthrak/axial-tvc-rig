@@ -234,6 +234,16 @@ h2 .h2btn.on { background: var(--text); color: #000; border-color: var(--text); 
 .lz-dots i.bad { background: var(--warn); border-color: var(--warn); }
 .lz-dots i.cur { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 .lz-dots.quick { grid-template-columns: 38px repeat(5, minmax(0, 1fr)); }
+.lz-dots i.chk { border-style: dashed; }
+/* Laser, Mark first: the table the dots are typed into afterwards */
+.lz-later { border-top: 1px solid var(--line); }
+.lz-later[hidden], .lz-entry[hidden] { display: none; }
+.lz-later thead small { display: block; color: var(--dim); letter-spacing: .06em; }
+.lz-later td:nth-child(2) { text-align: left; }
+.lz-later input { width: 76px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px;
+  padding: 4px 6px; font: 500 14px var(--cond); text-align: right; font-variant-numeric: tabular-nums; }
+.lz-later input:focus { outline: none; border-color: var(--text); }
+.lz-later td.ok { color: var(--ok); } .lz-later td.bad { color: var(--warn); } .lz-later td.warn { color: var(--amber); }
 .lz-tab td small { color: var(--dim); font-size: 10px; letter-spacing: .06em; }
 .lz-sum td[id^="lzG"] { font-size: 13px; white-space: nowrap; }
 .cal-prompt.dim { color: var(--muted); }
