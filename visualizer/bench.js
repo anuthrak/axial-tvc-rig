@@ -9,6 +9,8 @@ import { initLaser } from './laser.js';
 import { initThrottle } from './throttle.js';
 import { initVector } from './vector.js';
 import { initStability } from './stability.js';
+import { initRecovery } from './recovery.js';
+import { initShowcase } from './showcase.js';
 import { initSysCheck } from './syscheck.js';
 import { createDemoSim } from './demo-sim.js';
 
@@ -416,6 +418,7 @@ export function initBench() {
   plume.position.y = -TUBE_BELOW * MM; plume.visible = false;
   tvc.add(plume);
 
+  const SERVO_LIM = 62;          // firmware SERVO_RANGE (v1.14.1+; 45 before): servo ° either side of centre
   const ARROW_AT_LIMIT = 0.45;   // scene units at the full ±8°
   const forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, GIMBAL * MM, 0), ARROW_AT_LIMIT, 0xf5a623, 0.08, 0.055);
   [forceArrow.line, forceArrow.cone].forEach(o => {
@@ -498,7 +501,7 @@ export function initBench() {
     if (fw) fwVersion = fw[1];
     if (line === 'FREE,ON' || line === 'FREE,OFF') { logLine(line, 'msg'); setFree(line === 'FREE,ON'); return; }   // firmware v1.5.0+
     // Calibration traffic (firmware v1.2.0+): CFG,… / CAL,ON|OFF / ERR,… and, in calibration, CAL,xServo,yServo,tiltX,tiltY
-    if (/^(CAL|CFG|ERR|ABORT|SWEEP|GIM|THR|ESCCAL|ARM),/.test(line)) {   // ABORT,TILT / ABORT,CLEAR: firmware v1.3.0+ tilt abort; SWEEP,DONE: v1.7.0+; GIM,x,y: v1.8.0+ (laser test); THR,…: v1.9.0+ (throttle test); ESCCAL,…: v1.10.0+; ARM,REST,x,y: v1.13.0+ (thrust vector test)
+    if (/^(CAL|CFG|ERR|ABORT|SWEEP|GIM|THR|ESCCAL|ARM|PID),/.test(line)) {   // ABORT,TILT / ABORT,CLEAR: firmware v1.3.0+ tilt abort; SWEEP,DONE: v1.7.0+; GIM,x,y: v1.8.0+ (laser test); THR,…: v1.9.0+ (throttle test); ESCCAL,…: v1.10.0+; ARM,REST,x,y: v1.13.0+ (thrust vector test)
       const cal = line.match(/^CAL,(-?\d+),(-?\d+),(-?[\d.]+),(-?[\d.]+)/);
       logLine(line, cal ? undefined : 'msg');
       if (line.startsWith('CFG,')) {
@@ -510,6 +513,8 @@ export function initBench() {
       throttle.handle(line);
       vector.handle(line);
       stability.handle(line);
+      recovery.handle(line);
+      showcase.handle(line);
       // Show the held servo positions on the rig and gimbal dial while calibrating
       if (cal) {
         const tx = cal[3] - rig.tx, ty = cal[4] - rig.ty;
@@ -587,9 +592,9 @@ export function initBench() {
     peak.pitch = peak.yaw = 0; raw.pitch = raw.yaw = null; portLabel = label; fwVersion = label === 'Demo' ? 'Demo' : '—';
     rig = { ...NO_CFG };
     setFree(false); $('freeBtn').disabled = !port;
-    calib.onLink(); laser.onLink(); throttle.onLink(); vector.onLink(); stability.onLink();
+    calib.onLink(); laser.onLink(); throttle.onLink(); vector.onLink(); stability.onLink(); recovery.onLink(); showcase.onLink();
   }
-  function endLink() { linkStart = lastLineT = null; portLabel = '—'; setFree(false); $('freeBtn').disabled = true; calib.onLink(); laser.onLink(); throttle.onLink(); vector.onLink(); stability.onLink(); }
+  function endLink() { linkStart = lastLineT = null; portLabel = '—'; setFree(false); $('freeBtn').disabled = true; calib.onLink(); laser.onLink(); throttle.onLink(); vector.onLink(); stability.onLink(); recovery.onLink(); showcase.onLink(); }
 
   // Commands to the Nano (calibration). Writes are chained so two quick clicks can't fight over the writer lock.
   // quiet = not shown in the serial log (the throttle test's heartbeat).
@@ -609,6 +614,8 @@ export function initBench() {
   const throttle = initThrottle({ send, link: linkInfo, calib, laser });
   const vector = initVector({ send, link: linkInfo });
   const stability = initStability({ send, link: linkInfo });
+  const recovery = initRecovery({ send, link: linkInfo });
+  const showcase = initShowcase({ send, link: linkInfo });
   const syscheck = initSysCheck({ send, link: linkInfo });   // listens to 'tvc:line' itself
   // The tests all use the Nano's CAL mode; tests.js makes sure only one is open at a time
   const hex4 = n => n.toString(16).toUpperCase().padStart(4, '0');
@@ -830,7 +837,7 @@ export function initBench() {
     tvc.rotation.set(deg(gx), 0, deg(-gy));
     innerG.rotation.x = deg(gx);
     // On the real rig the plume follows the throttle test's real throttle; otherwise it stays dim (the command, not real thrust)
-    const thr = throttle.level() ?? vector.level() ?? syscheck.level();
+    const thr = throttle.level() ?? vector.level() ?? recovery.level() ?? showcase.level() ?? syscheck.level();
     updateThrust(linkStart !== null && lastLineT !== null && thr !== 0, gx, gy, demoTimer ? 1 : thr ?? 0.35);
     const live = linkStart !== null && lastLineT !== null && !demoTimer;
     // Test props: the last test opened (Throttle and Thrust vector close when you leave the Tests tab, which has no 3D view)
@@ -903,14 +910,14 @@ export function initBench() {
     $('gsY').textContent = servoKnown ? raw.yaw.toFixed(0) : DASH;
     $('gdP').textContent = hasData ? sgn1(target.pitch) : DASH;
     $('gdY').textContent = hasData ? sgn1(target.yaw) : DASH;
-    const sat = hasData ? Math.min(100, Math.max(Math.abs(target.pitch), Math.abs(target.yaw)) / 45 * 100) : 0;
+    const sat = hasData ? Math.min(100, Math.max(Math.abs(target.pitch), Math.abs(target.yaw)) / SERVO_LIM * 100) : 0;
     $('gSat').textContent = hasData ? sat.toFixed(0) : DASH;
     $('gSatBar').style.width = (100 - sat) + '%';
 
-    // Gimbal dial: +Y to the right, +P up, ring = ±45°
+    // Gimbal dial: +Y to the right, +P up, ring = the ±SERVO_LIM servo limit
     $('gDial').classList.toggle('on', hasData);
     if (hasData) {
-      const k = v => Math.max(-1, Math.min(1, v / 45)) * 44, x = k(target.yaw), y = -k(target.pitch);
+      const k = v => Math.max(-1, Math.min(1, v / SERVO_LIM)) * 44, x = k(target.yaw), y = -k(target.pitch);
       $('gdDot').setAttribute('cx', x.toFixed(1)); $('gdDot').setAttribute('cy', y.toFixed(1));
       $('gdDot').classList.toggle('sat', sat >= 98);
       gTrail.push(`${x.toFixed(1)},${y.toFixed(1)}`); if (gTrail.length > 30) gTrail.shift();
@@ -919,5 +926,5 @@ export function initBench() {
   }
   requestAnimationFrame(animate);
 
-  return { calib, laser, throttle, vector, stability, syscheck, send, link: linkInfo };
+  return { calib, laser, throttle, vector, stability, recovery, showcase, syscheck, send, link: linkInfo };
 }
