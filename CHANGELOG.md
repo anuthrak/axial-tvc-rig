@@ -3,6 +3,8 @@
 Visualizer and repo versions are tagged `vX.Y.Z`. Firmware versions (`FW_VERSION`, printed at boot) are noted per entry.
 
 ## [Unreleased]
+
+## [3.1.0] – 2026-11-30
 Firmware v1.16.1 (reflash needed).
 
 ### Added
