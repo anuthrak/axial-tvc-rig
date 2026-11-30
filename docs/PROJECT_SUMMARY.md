@@ -122,6 +122,13 @@ from the rest of the system: 2-axis pivot at the CG (~240 mm from the tail, on p
 sled screw heads at 232 mm and 326 mm, rocket axis clear of the desk, exhaust to the floor, mechanical stops
 (±30° suggested, beyond the 25° firmware abort), tether (USB + 12 V) routed through or near the pivot.
 Stretch: a catch tower on the same base.
+Rev C (Nov 22): one hinged collar (printed-in-place hinge, one M3 x 12 clamp + printed knob) replaces the 2 collar
+halves + 2 pivot tabs. It clamps the body (no screws into the rocket) and slides, so the pivot is set on the real CG
+with the rocket on the rig: usable 200-270 mm from the tail, read on a 1 mm scale against the A|B seam; no AA ballast.
+All 4 pivots are M3 x 12 threaded into the outer part from outside, tip = axle in a free hole (no nuts, no pinching;
+expect < 1 N mm). Outer ring adds a tether clip + barrel-jack saddle by the +y pivot; soft silicone pair to a zip-tie
+slot in the +x post at the inner pivot. Sweep: >= 6.5 mm to the rig through +/-29 deg at 200-270; rocket to the desk edge
+66 mm at 247 (as Rev B, same arm). Files and steps: cad/SLDP-GS-001_desk-rig/README.md.
 
 ## 10. Schedule
 | Due | Date | Goal |

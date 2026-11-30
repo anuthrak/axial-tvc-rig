@@ -21,3 +21,7 @@ brag-output/
 # Python
 __pycache__/
 *.pyc
+
+# Local only: Claude scratch output and duplicate release zips (the release folder is the record)
+/Claude outputs/
+/releases/*.zip
