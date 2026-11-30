@@ -101,6 +101,8 @@ In the visualizer: **Connect Arduino → Tests → Calibrate**. Five steps, appl
 
 **Recovery (ST-2):** Tests → **Recovery** flies the rocket with the motor on and the controller in charge (firmware v1.15.0: motor in flight mode, `PID` gains live). Pick the throttle and the gains (it shows what the Nano really flies with after its thrust scaling), tick the checklist, Arm & fly. Tip the rocket to about 10°, hold it still for half a second and let go: each release is scored on recovery time (back within ±2°, ≤ 2 s), overshoot (≤ 30 %) and where it settles, with advice on which gain to change. Apply now sends new gains without landing. Stop motor / Space / Esc, leaving the tab or a lost link stop the motor; the Nano also cuts it past 35° (25° before firmware v1.15.1) or after 0.5 s without a line.
 
+**Showcase (live PID):** Tests → **Showcase** flies the rocket with the motor on for filming and demos (firmware v1.15.0+, tuned defaults v1.16.0). Push it around: every push is scored (time back within ±2°, overshoot) and Hold shows the RMS tilt between pushes. Switch the loop live with keys 1–5: TVC off (motor on, nozzle straight), P only, PD, PID (tuned) or Custom sliders, and the throttle with Up / Down (25–80 %; above 60 % only with the kill switch wired). **F** opens a full-screen clean view for recording. Space / Esc / leaving the tab stop the motor; the Nano cuts it past 35° or after 0.5 s without a line. In TVC off a top-heavy rocket falls until that cut.
+
 Without the visualizer, type the same commands into the Serial Monitor (115200, newline): `CAL`, `SET XC 92`, `LEVEL`, `PULSE X`, `SAVE`, `RUN`… The full list is at the top of the sketch.
 
 ## Visualizer

@@ -16,7 +16,7 @@ const MIN_FW = [1, 15, 0];
 const HEARTBEAT_MS = 150, REPLY_MS = 2500, STALE_MS = 600;
 const HOLD_MIN = 6, HOLD_BAND = 1.5, HOLD_MS = 400, RELEASE_DROP = 1.0, WINDOW_MS = 3000, PRE_MS = 300;
 const BAND = 2, REQ_T = 2, REQ_OS = 30, SAT_DEG = 9.5;
-const DEF_GAINS = { kp: 2.5, kd: 0.55, ki: 0.3 };            // firmware KP_G / KD_G / KI_G
+const DEF_GAINS = { kp: 2.5, kd: 0.9, ki: 0.3 };             // firmware KP_G / KD_G / KI_G (v1.16.0: tuned in ST-2)
 const THRUST_MAX_G = 220, THRUST_REF_G = 150;               // firmware gain scaling (linear in throttle, as on the Nano)
 const KEY_CUR = 'tvc-recovery-current', KEY_HIST = 'tvc-recovery-history', KEY_OPT = 'tvc-recovery-options', HIST_MAX = 20;
 const ABORT = Symbol('abort');

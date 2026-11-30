@@ -92,7 +92,7 @@
 // a tilt beyond ABORT_TILT or any mode change. After a cut it stays off until ARM. (FREE only affects flight mode.)
 
 // Printed at boot; the visualizer shows it in the LINK table. Bump with CHANGELOG.md.
-const char FW_VERSION[] = "1.15.1";
+const char FW_VERSION[] = "1.16.0";
 
 // ===================== DEFAULTS =====================
 const int X_SERVO_PIN = 9;
@@ -121,10 +121,12 @@ Servo esc;                                // the ESC takes a servo pulse: ESC_MI
 // Gimbal degrees per degree of tilt (and per °/s, and per °·s), tuned at THRUST_REF_G and scaled by
 // THRUST_REF_G / current thrust so the loop behaves the same at any throttle. Starting values: tune on the rig.
 const float KP_G  = 2.5;
-const float KD_G  = 0.55;             // D term from the gyro rate, never from a differentiated angle
+const float KD_G  = 0.9;              // D term from the gyro rate, never from a differentiated angle.
+                                      // v1.16.0: 0.55 -> 0.9, tuned on the rig (ST-2 Recovery, 12/12 at 50 %)
 const float KI_G  = 0.3;
 float kp = KP_G, kd = KD_G, ki = KI_G;    // live gains: PID command (v1.15.0), reset to the defaults at power-up
-const float I_MAX = 2.0 * DEG_TO_RAD;     // integrator can add at most ±2° of gimbal
+const float I_MAX = 6.0 * DEG_TO_RAD;     // integrator can add at most ±6° of gimbal (v1.16.0: was 2°, too little
+                                          // to trim a steady lean: the rig settled 1-1.5° off upright)
 const float THRUST_MAX_G = 220.0;         // EDF static thrust at full throttle (QX 30 mm @ 11.1 V)
 const float THRUST_REF_G = 150.0;
 const float GMAX  = 10.0 * DEG_TO_RAD;    // gimbal travel (v1.14.0: was 8; the mount clears X +10/-15, Y +-15).
