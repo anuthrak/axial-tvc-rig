@@ -92,7 +92,7 @@
 // a tilt beyond ABORT_TILT or any mode change. After a cut it stays off until ARM. (FREE only affects flight mode.)
 
 // Printed at boot; the visualizer shows it in the LINK table. Bump with CHANGELOG.md.
-const char FW_VERSION[] = "1.16.0";
+const char FW_VERSION[] = "1.16.1";
 
 // ===================== DEFAULTS =====================
 const int X_SERVO_PIN = 9;
@@ -127,6 +127,8 @@ const float KI_G  = 0.3;
 float kp = KP_G, kd = KD_G, ki = KI_G;    // live gains: PID command (v1.15.0), reset to the defaults at power-up
 const float I_MAX = 6.0 * DEG_TO_RAD;     // integrator can add at most ±6° of gimbal (v1.16.0: was 2°, too little
                                           // to trim a steady lean: the rig settled 1-1.5° off upright)
+const float I_ZONE = 3.0 * DEG_TO_RAD;    // v1.16.1: the integrator only charges within ±3° of upright, so holding the
+                                          // rocket tipped (or a push) doesn't wind it up into an overshoot on release
 const float THRUST_MAX_G = 220.0;         // EDF static thrust at full throttle (QX 30 mm @ 11.1 V)
 const float THRUST_REF_G = 150.0;
 const float GMAX  = 10.0 * DEG_TO_RAD;    // gimbal travel (v1.14.0: was 8; the mount clears X +10/-15, Y +-15).
@@ -333,7 +335,7 @@ void gimbalStep(float angle, float rate, float &g, float &integ, float dt) {
   if (throttle > 0.05) {
     float scale = THRUST_REF_G / max(THRUST_MAX_G * throttle, 50.0f);
     if (freeTest) scale *= FREE_TEST_GAIN;
-    if (ki > 0) integ = constrain(integ + angle * dt, -I_MAX / ki, I_MAX / ki);
+    if (ki > 0) { if (fabs(angle) < I_ZONE) integ = constrain(integ + angle * dt, -I_MAX / ki, I_MAX / ki); }
     else integ = 0;
     float cmd = constrain(scale * (kp * angle + kd * rate + ki * integ), -GMAX, GMAX);
     g += constrain(cmd - g, -step, step);
