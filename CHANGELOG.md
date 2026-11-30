@@ -3,7 +3,7 @@
 Visualizer and repo versions are tagged `vX.Y.Z`. Firmware versions (`FW_VERSION`, printed at boot) are noted per entry.
 
 ## [Unreleased]
-Firmware v1.15.0 (reflash needed).
+Firmware v1.15.1 (reflash needed).
 
 ### Added
 - **Motor in flight mode** (firmware v1.15.0): `ARM` / `THR` / `DISARM` now also work in flight mode, so the PID steers the gimbal while the motor runs, with its gains scaled by the real ramped throttle. Same 85 % cap, ramp and 0.5 s link watchdog; the motor is cut past 25° of tilt (3 loops in a row) and on CAL / RUN / FREE ON. `ARM` is refused while FREE is on or during a tilt abort. Flight telemetry adds the gyro rates (`roll,xServo,yServo,tiltX,tiltY,rateX,rateY`, tilts to 0.01°) and runs at 50 Hz while armed.
@@ -11,6 +11,7 @@ Firmware v1.15.0 (reflash needed).
 - Tests → **Recovery** (ST-2): the controller flies the rocket with the motor on; tip it to about 10°, hold, let go. The page detects the hold and the release, records 3 s and scores each release against the requirement (within ±2° in ≤ 2 s, ≤ 30 % overshoot): recovery time, overshoot, where it settles, crossings, time with the gimbal at its limit. Gains can be changed live (Apply now); each release keeps the gains it flew with. Results per side (+X, −X, +Y, −Y), "What to change" (Kp / Kd / Ki / throttle / balance), every release, CSV, samples CSV, Copy summary, past runs. Charts: tilt, gimbal, throttle and every release's recovery trace.
 
 ### Changed
+- **Tilt cut 35°** (firmware v1.15.1, `ABORT_TILT`, was 25°): with the rocket balanced near neutral and flying at 50 %, the controller brings it back from 22–23°, so 25° cut the motor on pushes it could recover from. Applies to the flight-mode motor cut and the gimbal-centring abort. The System check tilt-cut step asks for 35° on v1.15.1+ (25° on older firmware); the pages' cut messages say which.
 - Firmware flash use cut by ~1 KB to fit the motor-in-flight code (30,582 of 30,720 bytes): a small number parser instead of strtod/atof (SET now refuses a non-number with ERR,SET), comma-and-value print helpers, a shared ERR helper, shorter messages ("Ready" at the end of boot, "ERR,no MPU6050").
 - Laser test: each axis keeps the calibration it was measured with, so changing a linkage ratio between X and Y no longer gives the second axis a wrong "ratio for 1.0". The summary lists an axis's calibration when it differs.
 - Servo limit **±62°** either side of centre (firmware `SERVO_RANGE`, was ±45°), always kept inside 0–180°. CT-1 measured the X linkage at 6.1 servo° per gimbal°, so ±45° capped X at about ±7.4° of gimbal; ±62° lets the full ±10° through. Y (ratio 4) never asks for more than 40° and is unchanged. The Bench gimbal dial and Saturation now read against ±62°. Laser results recognise the servo limit (commands past range ÷ ratio landing in the same place) instead of blaming the mount, and explain a one-sided gain from a horn that isn't square at centre.

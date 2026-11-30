@@ -1,7 +1,7 @@
 // Tests → Throttle: the CT-4 EDF throttle test (firmware v1.9.0+, ARM / THR / DISARM).
 // Runs the motor from the page with the gimbal held at centre (the Nano's calibration mode). Safety lives in the
 // firmware: 85 % cap, ramp-up limit, motor cut when no line arrives for 0.5 s (this page sends a heartbeat), on a
-// tilt past 25° and on any mode change. The page adds: a checklist before Arm, Stop motor / Space, and a stop
+// tilt past 35° (25° before v1.15.1) and on any mode change. The page adds: a checklist before Arm, Stop motor / Space, and a stop
 // whenever the panel closes, the tab is hidden or the link drops.
 // ESC calibration (firmware v1.10.0+, ESCCAL HIGH/LOW): teaches the ESC 1000 µs = 0 % and 2000 µs = 100 %. Starts only
 // with the 12 V confirmed off; the firmware drops full throttle by itself after 15 s or a quiet link.
@@ -91,7 +91,7 @@ export function initThrottle({ send, link, calib, laser }) {
                     MODE: 'The Nano changed mode, so it went back to zero.' }[p[1]] || line) + ' Turn the 12 V off and start again.';
       }
     } else if (p[0] === 'THR' && p[1] === 'CUT') {
-      const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', TILT: 'the rocket leaned past 25°', MODE: 'the Nano changed mode' }[p[2]] || p[2];
+      const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', TILT: 'the rocket leaned past the tilt cut (35°; 25° before firmware v1.15.1)', MODE: 'the Nano changed mode' }[p[2]] || p[2];
       cutLocal(`Motor cut: ${why}.${p[2] === 'MODE' ? '' : ' Recheck the checklist before arming again.'}`, p[2] !== 'MODE');
     } else if (p[0] === 'THR' && p.length >= 5) {
       armed = p[1] === 'ARMED'; fwTgt = +p[2]; fwAct = +p[3]; fwUs = +p[4]; lastThr = performance.now();

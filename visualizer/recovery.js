@@ -8,7 +8,7 @@
 //   analyse   recover = time until |tilt| stays within BAND for the rest of the window; overshoot = how far past upright
 //             along the held direction, as a share of the start; settles at = mean tilt along it over the last second.
 // Gains can be changed while flying (Apply now): each release keeps the gains it flew with.
-// Safety: the Nano cuts the motor past 25° of tilt, 0.5 s without a line from this page, on CAL / RUN / FREE ON, and
+// Safety: the Nano cuts the motor past 35° of tilt (25° before v1.15.1), 0.5 s without a line from this page, on CAL / RUN / FREE ON, and
 // here on Stop motor / Space / Esc, closing the panel, leaving the tab, hiding the page, a lost link or stale telemetry.
 
 const $ = id => document.getElementById(id);
@@ -143,7 +143,7 @@ export function initRecovery({ send, link }) {
     else if (p[0] === 'CAL' && p.length >= 5) { if (calOn !== true) { calOn = true; if (open && phase !== 'arming') send('RUN'); } }
     else if (p[0] === 'PID' && p.length >= 4) { pidReply = { kp: +p[1], kd: +p[2], ki: +p[3] }; fwGains = fwGains ?? pidReply; flying = pidReply; }
     else if (p[0] === 'THR' && p[1] === 'CUT') {
-      const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', TILT: 'the rocket leaned past 25°', MODE: 'the Nano changed mode' }[p[2]] || p[2];
+      const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', TILT: 'the rocket leaned past the tilt cut (35°; 25° before firmware v1.15.1)', MODE: 'the Nano changed mode' }[p[2]] || p[2];
       armed = false;
       if (phase === 'flying' || phase === 'arming') abort(`Motor cut by the Nano: ${why}.`, true);
     } else if (p[0] === 'THR' && p.length >= 5) {

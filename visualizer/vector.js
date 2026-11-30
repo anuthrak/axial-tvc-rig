@@ -218,7 +218,7 @@ export function initVector({ send, link }) {
       }
     } else if (p[0] === 'ARM' && p[1] === 'REST') restReply = { x: +p[2], y: +p[3] };
     else if (p[0] === 'THR' && p[1] === 'CUT') {
-      const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', MOVE: 'the rocket moved more than 12° from its rest', TILT: 'the rocket leaned past 25°', MODE: 'the Nano changed mode' }[p[2]] || p[2];
+      const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', MOVE: 'the rocket moved more than 12° from its rest', TILT: 'the rocket leaned past the tilt cut (35°; 25° before firmware v1.15.1)', MODE: 'the Nano changed mode' }[p[2]] || p[2];
       armed = false;
       if (phase === 'running' || phase === 'arming') abort(`Motor cut by the Nano: ${why}.`, true);
     } else if (p[0] === 'THR' && p.length >= 5) {

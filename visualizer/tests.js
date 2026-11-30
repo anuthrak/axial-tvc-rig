@@ -153,7 +153,7 @@ export function initTests({ calib, laser, throttle, vector, stability, recovery,
       setText(`fhK${A}`, f ? f.k.toFixed(2) : DASH);
       setText(`fhSat${A}`, s.n ? `${Math.round(s.sat[ax] / s.n * 100)} %` : DASH);
     }
-    setText('fhNote', abortOn ? 'Tilt abort: the rocket went past 25°, so the gimbal is centred until it is back upright for 1 s. Free-test removes the abort.'
+    setText('fhNote', abortOn ? 'Tilt abort: the rocket went past the tilt cut (35°; 25° before firmware v1.15.1), so the gimbal is centred until it is back upright for 1 s. Free-test removes the abort.'
       : T.mode === 'cal' ? 'The Nano is still in calibration mode. Close the other test, or press Reset on the Nano.' : '');
   }
 

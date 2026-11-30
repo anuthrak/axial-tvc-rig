@@ -349,7 +349,8 @@ export function initSysCheck({ send, link }) {
     say('Re-arming for the tilt cut…');
     await armMotor();
     await reach(15);
-    say('Tip the breadboard past 25° toward +X or +Y (about a third of the way to on its side) and hold. The Nano should cut the motor.');
+    const lim = fwAtLeast(link().fw, [1, 15, 1]) ? 35 : 25;   // firmware v1.15.1 raised the tilt cut from 25° to 35°
+    say(`Tip the breadboard past ${lim}° toward +X or +Y (${lim === 35 ? 'well over' : 'about'} a third of the way to on its side) and hold. The Nano should cut the motor.`);
     expectCut = true; cut = null;
     const t0 = performance.now();
     try { await until(() => cut && cut.t > t0, 20000, 'no cut'); }
@@ -360,9 +361,9 @@ export function initSysCheck({ send, link }) {
       const lean = x => Math.max(Math.abs(x.tx), Math.abs(x.ty));
       const before = cal.filter(x => x.t >= t0 && x.t <= cut.t);
       let k = before.length - 1;
-      while (k > 0 && lean(before[k - 1]) > 25) k--;
-      const tLean = before[k] && lean(before[k]) > 25 ? before[k].t : null;
-      out.push(cut.why === 'TILT' ? `tilt cut ${tLean ? (cut.t - tLean).toFixed(0) + ' ms after 25°' : 'OK'}` : `cut (${cut.why}), not TILT`);
+      while (k > 0 && lean(before[k - 1]) > lim) k--;
+      const tLean = before[k] && lean(before[k]) > lim ? before[k].t : null;
+      out.push(cut.why === 'TILT' ? `tilt cut ${tLean ? (cut.t - tLean).toFixed(0) + ` ms after ${lim}°` : 'OK'}` : `cut (${cut.why}), not TILT`);
       if (cut.why !== 'TILT') fail = true;
     }
     say('Put it back down flat.');
