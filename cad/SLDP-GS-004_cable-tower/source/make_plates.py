@@ -64,32 +64,33 @@ def part(stem):
     m.apply_translation(-m.bounds[0])                     # footprint corner at the origin, sitting on z = 0
     return m
 
-for name, items in PLATES.items():
-    meshes, boxes = [], []
-    for stem, x, y in items:
-        m = part(stem); m.apply_translation((x, y, 0))
-        lo, hi = m.bounds
-        assert lo[0] >= MARGIN - 1e-6 and lo[1] >= MARGIN - 1e-6 and hi[0] <= BED - MARGIN and hi[1] <= BED - MARGIN, f'{stem} off the bed: {lo} {hi}'
-        assert hi[2] <= BED, f'{stem} too tall: {hi[2]:.1f}'
-        meshes.append((stem, m)); boxes.append((stem, lo, hi))
-    for i in range(len(boxes)):                           # footprints must not touch (GAP apart at least)
-        for j in range(i + 1, len(boxes)):
-            (a, la, ha), (b, lb, hb) = boxes[i], boxes[j]
-            sep = max(lb[0] - ha[0], la[0] - hb[0], lb[1] - ha[1], la[1] - hb[1])
-            assert sep >= GAP - 0.2, f'{a} and {b} only {sep:.1f} mm apart'
-    base = os.path.join(out, f'SLDP-GS-004_{name}')
-    write_3mf(base + '.3mf', [(f'SLDP-GS-004_{stem}', m) for stem, m in meshes])
-    trimesh.util.concatenate([m for _, m in meshes]).export(base + '.stl')
-    # top view
-    fig, ax = plt.subplots(figsize=(6, 6))
-    ax.add_patch(Rectangle((0, 0), BED, BED, fill=False, lw=1.5))
-    for stem, m in meshes:
-        ax.triplot(m.vertices[:, 0], m.vertices[:, 1], m.faces, lw=0.15, color='0.4')
-        lo, hi = m.bounds
-        ax.text((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, f'{stem.split("_")[0].upper()}\n{hi[2]:.0f} tall', ha='center', va='center', fontsize=8,
-                bbox=dict(fc='white', ec='none', alpha=0.8))
-    ax.set_xlim(-5, BED + 5); ax.set_ylim(-5, BED + 5); ax.set_aspect('equal')
-    ax.set_title(f'SLDP-GS-004 {name} (X1E 256 x 256)\n{SETTINGS[name]}', fontsize=8)
-    fig.savefig(base + '.png', dpi=130, bbox_inches='tight'); plt.close(fig)
-    vol = sum(m.volume for _, m in meshes) / 1000
-    print(f'{name}: {len(meshes)} parts, {vol:.0f} cm3 solid, tallest {max(m.bounds[1][2] for _, m in meshes):.0f} mm -> {os.path.basename(base)}.3mf / .stl / .png')
+if __name__ == '__main__':
+    for name, items in PLATES.items():
+        meshes, boxes = [], []
+        for stem, x, y in items:
+            m = part(stem); m.apply_translation((x, y, 0))
+            lo, hi = m.bounds
+            assert lo[0] >= MARGIN - 1e-6 and lo[1] >= MARGIN - 1e-6 and hi[0] <= BED - MARGIN and hi[1] <= BED - MARGIN, f'{stem} off the bed: {lo} {hi}'
+            assert hi[2] <= BED, f'{stem} too tall: {hi[2]:.1f}'
+            meshes.append((stem, m)); boxes.append((stem, lo, hi))
+        for i in range(len(boxes)):                           # footprints must not touch (GAP apart at least)
+            for j in range(i + 1, len(boxes)):
+                (a, la, ha), (b, lb, hb) = boxes[i], boxes[j]
+                sep = max(lb[0] - ha[0], la[0] - hb[0], lb[1] - ha[1], la[1] - hb[1])
+                assert sep >= GAP - 0.2, f'{a} and {b} only {sep:.1f} mm apart'
+        base = os.path.join(out, f'SLDP-GS-004_{name}')
+        write_3mf(base + '.3mf', [(f'SLDP-GS-004_{stem}', m) for stem, m in meshes])
+        trimesh.util.concatenate([m for _, m in meshes]).export(base + '.stl')
+        # top view
+        fig, ax = plt.subplots(figsize=(6, 6))
+        ax.add_patch(Rectangle((0, 0), BED, BED, fill=False, lw=1.5))
+        for stem, m in meshes:
+            ax.triplot(m.vertices[:, 0], m.vertices[:, 1], m.faces, lw=0.15, color='0.4')
+            lo, hi = m.bounds
+            ax.text((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, f'{stem.split("_")[0].upper()}\n{hi[2]:.0f} tall', ha='center', va='center', fontsize=8,
+                    bbox=dict(fc='white', ec='none', alpha=0.8))
+        ax.set_xlim(-5, BED + 5); ax.set_ylim(-5, BED + 5); ax.set_aspect('equal')
+        ax.set_title(f'SLDP-GS-004 {name} (X1E 256 x 256)\n{SETTINGS[name]}', fontsize=8)
+        fig.savefig(base + '.png', dpi=130, bbox_inches='tight'); plt.close(fig)
+        vol = sum(m.volume for _, m in meshes) / 1000
+        print(f'{name}: {len(meshes)} parts, {vol:.0f} cm3 solid, tallest {max(m.bounds[1][2] for _, m in meshes):.0f} mm -> {os.path.basename(base)}.3mf / .stl / .png')
