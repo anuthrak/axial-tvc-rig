@@ -237,6 +237,9 @@ tower catch with the chopstick tower → full reusable mini mission.
   9.7° rests): it comes ~1–2° off the stop by ~20 % and then barely moves, so the force holding it grows with throttle
   like the TVC push (an intake force). The −Y cutout is the bottom one, open from underneath right beside the EDF
   intake, so side tape can't close it: needs a printed cover or a ducted intake.
+  **−Y A/B:** side slot taped → ~2.2° / ~1.2° off the stop by 60 % (14.0° / 9.7° rests); tape removed → ~0° (15.3°
+  rest, pressed into the stop the whole ramp). So the −Y cutout is part of the −Y force too; what is left is most likely
+  the open ring around the motor tube at the tail.
 - EDF + ESC arrived: measure the duct OD (≤ 31.6 mm fits the Ø32 bore), real EDF dimensions, ESC location
   (assumed ~172 mm in part A) and design the EDF retainer.
 - Weigh every part and update COMPONENTS in the body model (real CG, mass).
