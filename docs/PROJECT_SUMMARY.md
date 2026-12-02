@@ -209,6 +209,9 @@ tower catch with the chopstick tower → full reusable mini mission.
   2 coins on the +X side and 2 coins at +X−Y (315°), both level with the top of the door (largest coins, as Dec 1). Slightly top
   heavy: motor off it falls over, motor on (50 %) it returns near upright from pushes in every direction. X can't
   recover from 20° (needs ~61° of the 62° servo travel at ratio 6.1); not required (ST-2 is 10°).
+  Showcase (live PID) at **60 %**, same gains: 4/5 pushes pass (median recovery 1.14 s, overshoot 20–28 %), including
+  +Y from 19.7° in 0.91 s; the one fail was a 27° −Y push that still came back (3.93 s). Hold 1.78° RMS over 30 s.
+  60 % is the demo setting (bigger pushes recovered); overshoot is near the 30 % limit, Kd 1.1 if it needs taming.
 - EDF + ESC arrived: measure the duct OD (≤ 31.6 mm fits the Ø32 bore), real EDF dimensions, ESC location
   (assumed ~172 mm in part A) and design the EDF retainer.
 - Weigh every part and update COMPONENTS in the body model (real CG, mass).
