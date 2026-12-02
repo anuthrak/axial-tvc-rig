@@ -233,6 +233,10 @@ tower catch with the chopstick tower → full reusable mini mission.
   ~1 s); with the cutouts taped they need re-measuring from the calm-hold gimbal angle. Custom gains 3.0 / 1.2 / 0.6
   beat the defaults in Showcase (14/22 vs 6/24). Fix for the next print: close the servo cutouts (covers or a
   ducted intake) so the EDF only breathes through the vents.
+  −Y with its side cutout taped (and the extra nose coin centred and taped) still never lifts by 60 % (13.4°, 14.0°,
+  9.7° rests): it comes ~1–2° off the stop by ~20 % and then barely moves, so the force holding it grows with throttle
+  like the TVC push (an intake force). The −Y cutout is the bottom one, open from underneath right beside the EDF
+  intake, so side tape can't close it: needs a printed cover or a ducted intake.
 - EDF + ESC arrived: measure the duct OD (≤ 31.6 mm fits the Ø32 bore), real EDF dimensions, ESC location
   (assumed ~172 mm in part A) and design the EDF retainer.
 - Weigh every part and update COMPONENTS in the body model (real CG, mass).
