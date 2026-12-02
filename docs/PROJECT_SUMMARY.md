@@ -62,7 +62,8 @@ Known drawing note: TVC-001 lists Ø1 music-wire pushrods; the team uses the 1.2
 - **Intake vents:** 4× 12×32 obround at 136 mm (fan needs air from above).
 - **Sled:** 100 mm tall, Ø75.8, in a 104 mm clear bay at 229–329 mm, 4× M3×8; inserted into part B from below.
   The MPU-6050 sits at the bottom of the vertical breadboard, as drawn on SLDP-AV-001.
-- **Mass / CG:** ~598 g total (estimate), CG ~240 mm from tail, IMU ~249 mm; lever arm 183 mm;
+- **Mass / CG:** 648 g measured Dec 1 with ballast (6-7 of the largest coins in the nose + 2 on the body; ~598 g
+  design estimate without), CG ~240 mm from tail (estimate), IMU ~249 mm; lever arm 183 mm;
   I_cg ≈ 0.017 kg·m²; ~185 °/s² authority at 8° and 220 g.
 - **Fins** clocked at 45/135/225/315° so holes, vents and window sit between them.
 
@@ -70,8 +71,8 @@ Known drawing note: TVC-001 lists Ø1 music-wire pushrods; the team uses the 1.2
 - Rocket body frame, as in the drawings: z = rocket axis (up), **+X = toward the 2× M3 TVC mount screws (body 0°)**,
   +Y = 90° from that.
 - Drawings name the **pivot** axes: axis X = motor tube pin (TVC-001 item 3), axis Y = inner gimbal pin (item 2).
-- Firmware and visualizer name the **servos by the direction they tilt the nozzle**: the X servo (D9) tilts it
-  toward ±X and corrects a lean toward ±X, so it drives the inner gimbal (pivot axis Y). The Y servo (D10) drives
+- Firmware and visualizer name the **servos by the direction they tilt the nozzle**: the X servo (D6) tilts it
+  toward ±X and corrects a lean toward ±X, so it drives the inner gimbal (pivot axis Y). The Y servo (D7) drives
   the motor tube (pivot axis X). Calibration can swap the pins if they're wired the other way round.
 - The IMU's own axes don't need to line up with anything: firmware v1.3.0 maps them to the rocket frame
   (Level finds which sensor axis is up; the sensor step turns X/Y to match).
@@ -154,7 +155,7 @@ tune, silence); D3 → ESC → motor works; fan starts at **15 %** (1150 µs), s
 do. Spun backwards at first: swapped 2 of the 3 motor wires, now blows out the tail (label the joints).
 Bench wiring (battery pack retired): 12 V → ESC (XT60); ESC BEC 5.5 V (thin red) → + rail → both servos;
 Nano on USB (power + visualizer link); MPU VCC on the Nano 5V pin only; one common ground rail (ESC, servos,
-Nano, MPU); D3 ESC, D9 X servo, D10 Y servo. The servos only have power with the 12 V on, even with the motor off.
+Nano, MPU); D3 ESC, D6 X servo, D7 Y servo (D9/D10 until Dec 1; D10 gave no signal). The servos only have power with the 12 V on, even with the motor off.
 Never put the Nano 5V pin or VIN on the + rail: 5V clashes with USB (the ESC beeped continuously), and VIN needs
 7–12 V (at 5.5 V the Nano browns out and resets). Running without USB = 12 V to VIN from the thick supply wire,
 added with the kill-switch rewire. ESC and motor bullets don't match (joined by hand for now).
@@ -195,6 +196,19 @@ tower catch with the chopstick tower → full reusable mini mission.
   when it is apart for the EDF retainer. The 12 V cable alone made X overshoot and pushed Y over: routed with its weight on
   the rig, a slack loop to the rocket at pivot height near an outer pivot, both axes are neutral (stay where left). GS-001
   revision: a tether clip on the outer ring and an entry point at pivot height.
+- Dec 1: rocket weighs 648 g with 6-7 of the largest coins in the nose + 2 on the body. IT-3 (motor off, cable on the
+  GS-004 tower): near neutral on both axes, stays where it is left (releases stop 1-5° from where they start, on
+  the same side); the fitted CG numbers (X 4 mm / Y 15 mm below) are noise. X servo (MG90S) dead: runs to one end
+  even unloaded on a good D9 signal, likely from being left powered by the 4.5 V Showcase battery with the Nano off.
+  D10 gave no signal in a swap test (check the pin). Replace X, recalibrate, rerun ST-2. Only one servo supply at a
+  time; unplug the battery after Showcase.
+- Dec 2: X servo replaced (horn re-seated at servo 90, X centre 90; was 115). Servo signals moved to D6 (X) / D7 (Y),
+  firmware v1.16.2. The Dec 1 "D10 no signal" was the Y servo's red power lead unplugged, not the pin; tape the Y plug
+  (it came loose twice). ST-2 at 50 %, Kp 2.5 / Kd 0.9 / Ki 0.3: X 6/6 (recover ~0.6 s, ~0 % overshoot); Y stopped
+  ~2° short (pivot friction), pivot tips greased. **Ballast that works:** nose cap pocket full + 1 coin above it;
+  2 coins on the +X side and 2 coins at +X−Y (315°), both level with the top of the door (largest coins, as Dec 1). Slightly top
+  heavy: motor off it falls over, motor on (50 %) it returns near upright from pushes in every direction. X can't
+  recover from 20° (needs ~61° of the 62° servo travel at ratio 6.1); not required (ST-2 is 10°).
 - EDF + ESC arrived: measure the duct OD (≤ 31.6 mm fits the Ø32 bore), real EDF dimensions, ESC location
   (assumed ~172 mm in part A) and design the EDF retainer.
 - Weigh every part and update COMPONENTS in the body model (real CG, mass).
