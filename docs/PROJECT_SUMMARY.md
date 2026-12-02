@@ -217,6 +217,22 @@ tower catch with the chopstick tower → full reusable mini mission.
   mount (X stops at +10° gimbal). **Current setup (Commissioning):** that ballast, 60 %, Kp 2.5 / Kd 0.9 / Ki 0.3.
   Motor off: Y neutral, X gently bottom heavy. Motor on: +Y recovers strongest; −Y recovers but struggles (not travel:
   `GIM 0 -10` goes as far as `GIM 0 10`, so a small −Y lean or the cable); X recovers gently.
+- Dec 2 night: **cause of the weak −X / −Y sides found: intake air through the servo cutouts.** The two big servo
+  cutouts in part A face −X (mid body) and −Y (bottom, next to the EDF intake). With the motor on, intake air rushes in
+  sideways through them low on the rocket, pushing the tail toward +X/+Y and tipping the rocket toward −X/−Y; it scales
+  with throttle (why 80 % didn't help). Signs: in a calm 60 % hold the gimbal sat at about −5° on both axes (centres
+  100 / 95); −X / −Y pushes of 20°+ didn't come back even with the gimbal pinned at its limit.
+  CT-5 (8° gimbal, ramp to 60 %, thrust from the spec curve): from +Y lifts at 19 %; from −Y (cutout open) never lifts.
+  **−X A/B/A:** cutout taped 35.8 % / 153 g·mm (from 17.2°) → open 49.8 % / 531 g·mm (from 15.1°) → taped again
+  39.0 % / 219 g·mm (from 16.1°). Balance is neutral (tapping the rig motor off, it doesn't creep), so the 1–2° start
+  differences don't explain a ~3× torque difference.
+  Ruled out first: gains, IMU level, servo travel, pivot friction / binding, exhaust path and the tail shroud (nozzle
+  exits below it), EDF alignment, the cable (held off), the avionics door (taped, no change).
+  Also Dec 2: a re-level moved TX 1.86 → 4.31 and made −X worse; restored TX 1.86 / TY −6.99. Centres set to
+  **XC 123 / YC 120** to cancel the cutout force (gimbal then holds near 0°, hold ±0.8° RMS, +Y back from 27–31° in
+  ~1 s); with the cutouts taped they need re-measuring from the calm-hold gimbal angle. Custom gains 3.0 / 1.2 / 0.6
+  beat the defaults in Showcase (14/22 vs 6/24). Fix for the next print: close the servo cutouts (covers or a
+  ducted intake) so the EDF only breathes through the vents.
 - EDF + ESC arrived: measure the duct OD (≤ 31.6 mm fits the Ø32 bore), real EDF dimensions, ESC location
   (assumed ~172 mm in part A) and design the EDF retainer.
 - Weigh every part and update COMPONENTS in the body model (real CG, mass).
