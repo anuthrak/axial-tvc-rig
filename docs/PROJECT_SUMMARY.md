@@ -215,8 +215,8 @@ tower catch with the chopstick tower → full reusable mini mission.
   80 % (Kp 2.0 / Kd 0.9 / Ki 0.25) looked no better than 60 % (supply limit and/or uncalibrated ESC range). One more nose
   coin than the ballast above: X can no longer recover, so **that ballast is the controllable limit** for this EDF and
   mount (X stops at +10° gimbal). **Current setup (Commissioning):** that ballast, 60 %, Kp 2.5 / Kd 0.9 / Ki 0.3.
-  Motor off: Y neutral, X gently bottom heavy. Motor on: +Y recovers strongest; −Y recovers but struggles (check the
-  −Y gimbal travel with `GIM 0 -10`, motor off); X recovers gently.
+  Motor off: Y neutral, X gently bottom heavy. Motor on: +Y recovers strongest; −Y recovers but struggles (not travel:
+  `GIM 0 -10` goes as far as `GIM 0 10`, so a small −Y lean or the cable); X recovers gently.
 - EDF + ESC arrived: measure the duct OD (≤ 31.6 mm fits the Ø32 bore), real EDF dimensions, ESC location
   (assumed ~172 mm in part A) and design the EDF retainer.
 - Weigh every part and update COMPONENTS in the body model (real CG, mass).
