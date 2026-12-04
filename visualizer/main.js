@@ -23,6 +23,7 @@ const benchMain = $('benchMain');
 const serialLog = $('serialLog'), logHome = serialLog.parentElement;
 function setTab(name) {
   document.body.dataset.tab = name;
+  document.dispatchEvent(new CustomEvent('tvc:tab', { detail: name }));
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   $('crumb').textContent = name;
   benchMain.prepend(view);
@@ -49,7 +50,7 @@ window.addEventListener('resize', lockWidths);
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
 
-await initLanding(step);
+await initLanding(step, bench);
 
 // ---------- Intro after the loading screen ----------
 // The HUD boots in panel by panel.

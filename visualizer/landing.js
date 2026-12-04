@@ -2,8 +2,8 @@
 //   Idle: the ship in orbit (landing-orbit.js draws the planet; the ship is drawn on top at metre scale).
 //   Begin descent: deorbit burn, then a time-compressed plasma entry, a cut inside the cloud deck to the ground scene,
 //   the belly flop and flip on autopilot (landing-sim.js createFlight), and the TVC landing from right after the flip:
-//     Rig       - the real rocket's tilt and nozzle angles on the desk rig (bench.js 'tvc:sample' events) are added on
-//                 top of the autopilot's attitude, so pushing the real rocket pushes the ship.
+//     Powered   - the real rocket's tilt and nozzle angles on the desk rig (bench.js 'tvc:sample' events) are added on
+//                 top of the autopilot's attitude; powered live also starts the EDF at the flip.
 //     Simulated - the Nano's controller (controller.js) instead, with gusts and a TVC on/off switch.
 //   Endings hold a moment, then the result card. Illustrative, not to scale in time.
 import * as THREE from 'three';
@@ -32,7 +32,8 @@ const PHASE_LOOKS = {
 };
 const GUST_SCALE = 0.85;   // of demo-sim's gust: with the TVC on, one gust peaks under ~21° (200 random runs, never past the 25° abort)
 
-export async function initLanding(step) {
+export async function initLanding(step, bench = null) {
+  const serial = bench ? { send: bench.send, link: bench.link } : { send: () => {}, link: () => ({ port: false, demo: false }) };
   await step?.(0.86, 'Generating Mars');
 
   // ---------- Renderer / scene ----------
@@ -1386,6 +1387,7 @@ export async function initLanding(step) {
   // orbit (idle) → deorbit → entry → flight (belly, flip, tvc: landing-sim.js) → landed | crashed, via falling / tipping,
   // then a short hold before the result card
   let source = 'sim';
+  let poweredMode = false, powerState = 'safe', powerLast = 0, powerTarget = 0;
   let state = 'orbit', paused = false;
   let outcome = null, legK = 0, legT = 0, legEv = 0, land = null, trim = { x: 0, y: 0 }, trimN = 0, td = null, lost = false;
   let calls = {};                    // callouts already shown this run
@@ -1418,16 +1420,52 @@ export async function initLanding(step) {
 
   // ---------- UI ----------
   const goBtn = $('lndGo'), pauseBtn = $('lndPause'), tvcBtn = $('lndTvc'), gustBtn = $('lndGust'), camBtn = $('lndCam'), loopBox = $('lndLoop');
+  const powerEl = $('lndPowered'), armBtn = $('lndArm'), killBtn = $('lndKill'), powerStateEl = $('lndPowerState'), powerReady = $('lndPowerReady'), powerReadyRow = $('lndPowerReadyRow'), powerThr = $('lndPowerThr'), powerThrV = $('lndPowerThrV');
   const srcBtns = [...document.querySelectorAll('#lndSrc button')];
   function setSource(s) {
     if (running()) return;
-    source = s;
-    srcBtns.forEach(b => b.classList.toggle('on', b.dataset.src === s));
-    $('landing').dataset.src = s;
-    try { localStorage.setItem('tvc-landing-src', s); } catch {}
+    disarmPowered();
+    poweredMode = s === 'powered';
+    source = poweredMode ? 'powered' : s;
+    srcBtns.forEach(b => b.classList.toggle('on', b.dataset.src === (poweredMode ? 'powered' : source)));
+    $('landing').dataset.src = poweredMode ? 'powered' : source;
+    powerReadyRow.hidden = !poweredMode;
+    powerEl.hidden = !poweredMode;
+    try { localStorage.setItem('tvc-landing-src', poweredMode ? 'powered' : source); } catch {}
     reset();
   }
   srcBtns.forEach(b => b.onclick = () => setSource(b.dataset.src));
+  function disarmPowered() {
+    if (powerState !== 'safe') serial.send('THR 0');
+    if (powerState !== 'safe') serial.send('DISARM');
+    powerState = 'safe'; powerTarget = 0; powerLast = 0;
+    if (powerStateEl) powerStateEl.textContent = 'SAFE · MOTOR OFF';
+  }
+  function sendPoweredArm(atFlip = false) {
+    serial.send('RUN'); serial.send('ARM'); serial.send('THR 0'); powerState = 'armed'; powerTarget = 0; powerLast = performance.now();
+    setStrip(atFlip ? '<b>FLIP · EDF LIVE</b> · TVC responding' : '<b>EDF armed</b> · motor starts at the flip', 3500, 'warn');
+  }
+  function armPowered() {
+    if (!poweredMode || running() || !powerReady.checked || !serial.link().port || !rigLive()) return;
+    sendPoweredArm(); refresh();
+  }
+  function powerStep() {
+    if (!poweredMode || powerState === 'safe') return;
+    if (!serial.link().port || !rigLive() || paused || state === 'falling' || state === 'tipping' || ended()) { disarmPowered(); return; }
+    if (rig && L.tiltOf(rig.tiltX, rig.tiltY) > 18) { disarmPowered(); setStrip('<b>SAFETY CUT</b> · tilt over 18°', 4000, 'bad'); refresh(); return; }
+    const phase = state === 'flight' ? flight.s.phase : '';
+    const target = phase === 'flip' || phase === 'tvc' ? Number(powerThr.value) : 0;
+    if (target !== powerTarget) { serial.send('THR ' + target); powerTarget = target; }
+    if (performance.now() - powerLast > 220) { serial.send('THR ' + powerTarget, true); powerLast = performance.now(); }
+    powerStateEl.textContent = powerTarget ? 'LIVE · ' + powerTarget + '% THROTTLE' : 'ARMED · WAITING FOR FLIP';
+  }
+  armBtn.onclick = armPowered;
+  killBtn.onclick = () => { disarmPowered(); refresh(); };
+  powerReady.onchange = refresh;
+  powerThr.oninput = () => { powerThrV.textContent = powerThr.value + '%'; };
+  document.addEventListener('tvc:tab', e => { if (e.detail !== 'landing') disarmPowered(); });
+  document.addEventListener('tvc:line', e => { if (poweredMode && powerState !== 'safe' && /^(THR,CUT|ABORT,TILT|ERR,)/.test(e.detail)) { disarmPowered(); setStrip('<b>HARDWARE CUT</b> · motor disarmed', 4000, 'bad'); refresh(); } });
+  addEventListener('beforeunload', disarmPowered);
   tvcBtn.onclick = () => { att.setTvc(!att.tvc); refresh(); };
   gustBtn.onclick = () => doGust();
   goBtn.onclick = () => (state === 'orbit' ? begin() : ended() ? (reset(), begin()) : null);
@@ -1435,12 +1473,18 @@ export async function initLanding(step) {
   $('lndAgain').onclick = () => { reset(); begin(); };
   // Skip to the flip: a fresh run jumped to the start of the flip (works from orbit, mid-flight or after landing)
   function skipToFlip() {
-    if (source === 'rig' && !rigLive()) { callout('NO RIG DATA · CONNECT THE ARDUINO', 2600, 'warn'); return; }
+    if (source === 'powered' && !rigLive()) { callout('NO POWERED-LIVE DATA · CONNECT THE ARDUINO', 2600, 'warn'); return; }
     if (state !== 'orbit') reset();
     if (paused) setPaused(false);
     begin(); if (state !== 'deorbit') return;
+    const poweredSkip = poweredMode;
+    if (poweredSkip) disarmPowered();   // keep the Nano's watchdog quiet while this synchronous fast-forward runs
     cutToGround();
     const s = flight.s; for (let n = 0; n < 1e5 && state === 'flight' && s.phase === 'belly'; n++) simStep();
+    if (poweredSkip && state === 'flight' && serial.link().port && rigLive()) {
+      sendPoweredArm(true);
+      refresh();
+    }
   }
   $('lndSkip').onclick = skipToFlip;
   const CAMS = ['auto', 'chase', 'pad', 'free'];
@@ -1478,7 +1522,7 @@ export async function initLanding(step) {
 
   function refresh() {
     goBtn.querySelector('.lbl').textContent = state === 'orbit' ? 'Begin descent' : running() ? 'In flight' : 'Fly again';
-    goBtn.disabled = running() || (source === 'rig' && !rigLive() && state === 'orbit');
+    goBtn.disabled = running() || (source === 'powered' && (!rigLive() || (poweredMode && powerState === 'safe')) && state === 'orbit');
     goBtn.hidden = running();
     pauseBtn.disabled = !running();
     pauseBtn.querySelector('.lbl').textContent = paused ? 'Play' : 'Pause';
@@ -1486,11 +1530,19 @@ export async function initLanding(step) {
     srcBtns.forEach(b => { b.disabled = running(); });
     tvcBtn.querySelector('.lbl').textContent = att.tvc ? 'TVC: On' : 'TVC: Off';
     tvcBtn.classList.toggle('off', !att.tvc);
-    gustBtn.querySelector('.lbl').textContent = source === 'rig' ? 'Call a gust' : 'Gust';
-    gustBtn.title = source === 'rig' ? 'Shows a prompt to push the real rocket (G)' : 'Shove the ship sideways (G)';
+    gustBtn.querySelector('.lbl').textContent = source === 'powered' ? 'Call a gust' : 'Gust';
+    gustBtn.title = source === 'powered' ? 'Shows a prompt to push the real rocket (G)' : 'Shove the ship sideways (G)';
     camBtns.forEach(b => b.classList.toggle('on', b.dataset.cam === camMode));
     goBtn.title = state === 'orbit' ? 'Begin descent (Space)' : running() ? 'In flight' : 'Fly again (Space)';
     goBtn.classList.toggle('again', ended());
+    powerEl.hidden = !poweredMode; powerReadyRow.hidden = !poweredMode;
+    const link = serial.link();
+    const canArm = poweredMode && !running() && powerState === 'safe' && powerReady.checked && link.port && rigLive();
+    armBtn.disabled = !canArm;
+    armBtn.title = !poweredMode ? 'Select Powered · live first' : running() ? 'Wait for the current run to finish' : !link.port ? 'Connect Arduino first' : !rigLive() ? 'Waiting for live telemetry' : !powerReady.checked ? 'Check the safety checklist first' : 'Arm the guarded EDF at 0% throttle';
+    if (poweredMode && powerState === 'safe') powerStateEl.textContent = !link.port ? 'CONNECT ARDUINO' : !rigLive() ? 'WAITING FOR TELEMETRY' : !powerReady.checked ? 'CHECK SAFETY CHECKLIST' : 'SAFE · MOTOR OFF';
+    killBtn.disabled = !poweredMode || powerState === 'safe';
+    powerThr.disabled = !poweredMode || powerState !== 'safe';
   }
 
   let calloutTimer = 0;
@@ -1517,6 +1569,7 @@ export async function initLanding(step) {
   function reset() {
     state = 'orbit'; paused = false; $('landing').classList.remove('paused'); hero.on = false; hero.card = true; hero.at = hero.cardAt = 1e9;
     cue = null; stripMsg = null; pushOn = false; tagEl.classList.remove('on'); insLast = insSeen = -1e9; outcome = null; legK = 0; legT = 0; legEv = 0; land = null; td = null; lost = false; calls = {}; endState = null; stormT = 0; fadeOut = 0;
+    disarmPowered();
     flight = newFlight(); att.reset(); tracker.reset();
     trim = { x: 0, y: 0 }; trimN = 0; maxTilt = 0; maxGimbal = 0; trail.length = 0; simClock = 0;
     dev = { tiltX: 0, tiltY: 0, gx: 0, gy: 0 };
@@ -1537,8 +1590,10 @@ export async function initLanding(step) {
     refresh();
   }
   function begin() {
-    if (source === 'rig' && !rigLive()) { callout('NO RIG DATA · CONNECT THE ARDUINO', 2600, 'warn'); return; }
+    if (poweredMode && powerState === 'safe') { setStrip('<b>Arm EDF first</b> · checklist required', 3200, 'bad'); refresh(); return; }
+    if (source === 'powered' && !rigLive()) { callout('NO POWERED-LIVE DATA · CONNECT THE ARDUINO', 2600, 'warn'); return; }
     state = 'deorbit'; et = 0; dipAmt = 0; idleHold = false;
+    if (poweredMode) setStrip('<b>Hold rocket at 10–15°</b> · EDF starts at the flip', 5000, 'warn');
     callout('DEORBIT BURN', 2200);
     refresh();
   }
@@ -1556,8 +1611,8 @@ export async function initLanding(step) {
     if (trimN) { trim.x /= trimN; trim.y /= trimN; }
     att.reset();
     gustPlan = source === 'sim' ? [4, 10, 17].map(t => ({ t: t + rnd(-0.6, 0.6), dir: rnd(0, 360) })) : [];
-    promptPlan = source === 'rig' ? [4, 20].map(t => ({ t })) : [];   // in the divert, and in the 1-engine settle
-    callout(source === 'rig' ? 'TVC CONTROL · <b>RIG ACTIVE</b>' : 'TVC CONTROL · SIMULATED', 2400);
+    promptPlan = source === 'powered' ? [4, 20].map(t => ({ t })) : [];   // in the divert, and in the 1-engine settle
+    callout(source === 'powered' ? 'TVC CONTROL · <b>POWERED LIVE</b>' : 'TVC CONTROL · SIMULATED', 2400);
     setStrip('<b>TVC on</b>', 2000, 'tvcon');
   }
 
@@ -1572,7 +1627,7 @@ export async function initLanding(step) {
     const s = flight.s, wasPhase = s.phase;
     let d = null;
     if (s.phase === 'tvc') {
-      if (source === 'rig' && !rigLive()) { lost = true; return; }   // pause until the rig link is back
+      if (source === 'powered' && !rigLive()) { lost = true; return; }   // pause until the rig link is back
       lost = false;
       const t = s.t - s.tPh;
       for (const g of gustPlan) { if (!g.cued && t >= g.t - 3) { g.cued = true; cue = { at: g.t, kind: 'gust' }; } if (!g.done && t >= g.t) { g.done = true; att.gust(g.dir, GUST_SCALE); calls.gustAt = simClock; } }
@@ -1584,13 +1639,13 @@ export async function initLanding(step) {
       tracker.step(s.t, dt);
       if (!pushOn && dt > 3) onPushStart(); else if (pushOn && dt < 1.5) pushOn = false;
       if (dt > L.ABORT_DEG) { startFall(); return; }
-    } else if (source === 'rig') {
+    } else if (source === 'powered') {
       // Rig: ask for a still rocket during the belly flop, average its resting lean through the flip as the trim
       if (s.phase === 'belly' && s.h < 5200) { if (!calls.hold) { calls.hold = true; setStrip('<b>Hold the rocket still</b> · TVC takes over after the flip', 5000); } }
       if (s.phase === 'flip' && rig && rigLive()) { trim.x += rig.tiltX; trim.y += rig.tiltY; trimN++; }
     }
     flight.step(d);
-    if (wasPhase === 'belly' && s.phase === 'flip') shake = 0.5;   // the RCS kick; the relight flashes come per engine (flipFx)
+    if (wasPhase === 'belly' && s.phase === 'flip') { shake = 0.5; if (poweredMode && powerState === 'armed') setStrip('<b>FLIP · EDF LIVE</b> · TVC responding', 2600, 'now'); }   // the RCS kick; the relight flashes come per engine (flipFx)
     if (wasPhase === 'flip' && s.phase === 'tvc') handover();
     if (s.phase === 'tvc' && s.eng < lastEng) shake = Math.max(shake, TFX.cutKick);   // an engine shuts down: a jolt (the plume stutters out in setPlume)
     lastEng = s.phase === 'tvc' ? s.eng : 3;
@@ -1739,7 +1794,7 @@ export async function initLanding(step) {
       const tick = () => {
         if (!loopBox.checked || (state !== 'landed' && state !== 'crashed')) { $('lndLoopNote').textContent = ''; return; }
         $('lndLoopNote').textContent = `Next descent in ${n} s`;
-        if (n-- <= 0) { $('lndLoopNote').textContent = ''; if (source === 'sim' || rigLive()) { reset(); begin(); } return; }
+        if (n-- <= 0) { $('lndLoopNote').textContent = ''; if (!poweredMode && (source === 'sim' || rigLive())) { reset(); begin(); } return; }
         loopTimer = setTimeout(tick, 1000);
       };
       tick();
@@ -1761,7 +1816,7 @@ export async function initLanding(step) {
       ['Touchdown speed', td ? `${Math.max(0, td.vs).toFixed(1)} m/s` : '—'],
       ['Leg travel used', land ? `${Math.round(land.used * 100)}%` : outcome.title === 'LEGS COLLAPSED' ? '100%' : '—'],
     ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-    $('lndResSrc').textContent = source === 'rig' ? 'From the flip down, flown by the real rocket on the desk rig'
+    $('lndResSrc').textContent = source === 'powered' ? 'From the flip down, flown by the real rocket with powered live TVC'
       : `From the flip down, simulated TVC ${att.tvc ? 'on' : 'off'} (same controller as the Nano)`;
     placeResult();
   }
@@ -1995,7 +2050,12 @@ export async function initLanding(step) {
       if (low < g) ship.position.y += g - low; }
     // The autopilot's swing drawn up to ~1.9× in the flip so it reads (sim stays at ±8°), easing back after the handover
     const gb = s.phase === 'flip' ? 1 + 0.9 * sstep(0, 0.4, ft) : s.phase === 'tvc' ? TFX.gimbal + (1.9 - TFX.gimbal) * (1 - sstep(0, 1.2, s.t - s.tPh)) : 1;
-    const gx = clamp(s.gA.x * gb, -16, 16) + s.big.gx * VIS_GIMBAL, gy = clamp(s.gA.y * gb, -16, 16) + s.big.gy * VIS_GIMBAL;
+    let gx = clamp(s.gA.x * gb, -16, 16) + s.big.gx * VIS_GIMBAL, gy = clamp(s.gA.y * gb, -16, 16) + s.big.gy * VIS_GIMBAL;
+    // Powered Live: the physical nozzle is authoritative once the simulated flip begins.
+    // The real bench rocket stays within its safe tilt envelope; it does not physically belly-flop.
+    if (poweredMode && rig && rigLive() && (s.phase === 'flip' || s.phase === 'tvc')) {
+      gx = rig.gx ?? 0; gy = rig.gy ?? 0;
+    }
     tvc.rotation.set(gx * DEG, 0, -gy * DEG);
     if (s.phase === 'belly') {   // flaps steer: pitch trim from the sim, a roll fight against wobble and gusts, micro-corrections
       const wob = (2.2 * Math.sin(s.t * 1.7) + 1.1 * Math.sin(s.t * 3.9 + 1.3) + 4 * bGust.k * bGust.d) * DEG;
@@ -2425,7 +2485,7 @@ export async function initLanding(step) {
     if (state === 'flight') { const s = flight.s;
       if (s.phase === 'belly' && !C.capBF && tBreak !== null) { C.capBF = 1; lower('BELLY FLOP', `${(s.h / 1000).toFixed(1)} km · ${Math.round(Math.hypot(s.vh, s.vx ?? 0) * 3.6).toLocaleString('en-US')} km/h · flaps steering`); }
       if (s.phase === 'flip' && !C.capFl) { C.capFl = 1; lower('FLIP · LANDING BURN', 'three centre engines · belly-first to upright'); }
-      if (s.phase === 'tvc' && !C.capTv) { C.capTv = 1; lower('TVC IN CONTROL', source === 'rig' ? 'flown by the real rocket on the desk rig' : 'simulated Nano controller · MPU6050 + two servos'); }
+      if (s.phase === 'tvc' && !C.capTv) { C.capTv = 1; lower('TVC IN CONTROL', source === 'powered' ? 'flown by the real rocket on the desk rig' : 'simulated Nano controller · MPU6050 + two servos'); }
       if (C.gustAt != null && simClock > C.gustAt + 1.6) { const p = $('lndPush').textContent.trim(); C.gustAt = null; lower('GUST RESPONSE', p ? p.replace(/\s+/g, ' ') : 'the controller pushes back'); }
     }
   }
@@ -2547,10 +2607,10 @@ export async function initLanding(step) {
     // The sphere follows the ship from orbit to touchdown (with the link on); it lights up when it matters: each push or
     // gust countdown, the push, RL.insAfter after the recovery, and (rig) while asked to hold still.
     const s = flight.s, now = performance.now(), tvcOn = (state === 'flight' && s.phase === 'tvc') || state === 'falling' || state === 'tipping';
-    const hold = source === 'rig' && state === 'flight' && ((s.phase === 'belly' && calls.hold) || s.phase === 'flip');
+    const hold = source === 'powered' && state === 'flight' && ((s.phase === 'belly' && calls.hold) || s.phase === 'flip');
     const want = insPin || !!counting || pushOn || hold || (tvcOn && now - insLast < RL.insAfter);
     insEl.classList.toggle('hot', want); insEl.classList.remove('idle');
-    insEl.classList.toggle('live', source === 'rig' && rigLive());
+    insEl.classList.toggle('live', source === 'powered' && rigLive());
     // The landing rings mean something once the TVC has the ship: dim before
     const rk = tvcOn || state === 'landed' ? 1 : 0.35;
     sphRings[1].material.uniforms.uOp.value = 0.4 * rk; sphRings[2].material.uniforms.uOp.value = 0.7 * rk;
@@ -2686,7 +2746,7 @@ export async function initLanding(step) {
       : state === 'orbit' ? 'MARS ORBIT · 200 KM'
       : state === 'deorbit' ? 'DEORBIT BURN'
       : state === 'entry' ? (blackout ? 'PLASMA BLACKOUT' : ent.I > 0.15 ? 'ENTRY · PLASMA' : 'ATMOSPHERIC ENTRY')
-      : state === 'flight' ? (s.phase === 'belly' ? (flipEta(s) < 3.2 ? 'FLIP IN ' + Math.ceil(flipEta(s)) : flipEta(s) < 5.5 ? 'BELLY FLOP · ENGINE CHILL' : 'BELLY FLOP') : s.phase === 'flip' ? `FLIP · GIMBAL ${Math.round(Math.max(Math.abs(tvc.rotation.x), Math.abs(tvc.rotation.z)) / DEG)}°` : s.h > 20 ? (source === 'rig' ? 'TVC LANDING · RIG' : 'TVC LANDING') : 'FINAL METRES')
+      : state === 'flight' ? (s.phase === 'belly' ? (flipEta(s) < 3.2 ? 'FLIP IN ' + Math.ceil(flipEta(s)) : flipEta(s) < 5.5 ? 'BELLY FLOP · ENGINE CHILL' : 'BELLY FLOP') : s.phase === 'flip' ? `FLIP · EDF LIVE · ROCKET GIMBAL ${Math.round(Math.max(Math.abs(tvc.rotation.x), Math.abs(tvc.rotation.z)) / DEG)}°` : s.h > 20 ? (source === 'powered' ? 'TVC LANDING · FOLLOWING ROCKET' : 'TVC LANDING') : 'FINAL METRES')
       : state === 'falling' ? 'LOSS OF CONTROL' : state === 'tipping' ? 'TIPPING OVER'
       : outcome?.title ?? '';
     $('lndPhase').classList.toggle('warn', blackout || lost || state === 'falling' || state === 'tipping' || (endState === 'crashed'));
@@ -2695,7 +2755,7 @@ export async function initLanding(step) {
     // TVC readouts beside the sphere: the TVC's own tilt and nozzle (without the autopilot's lean)
     // Before the TVC: the ship's pitch and its tilt off vertical; in the rig's hold-still calls, the real rocket's lean
     const tvcOn = state === 'flight' && s.phase === 'tvc' || state === 'falling' || (ended() && td);
-    const rigHold = source === 'rig' && rig && rigLive() && state === 'flight' && ((s.phase === 'belly' && calls.hold) || s.phase === 'flip');
+    const rigHold = source === 'powered' && rig && rigLive() && state === 'flight' && ((s.phase === 'belly' && calls.hold) || s.phase === 'flip');
     let a = dev;
     if (!tvcOn) {
       _up.set(0, 1, 0).applyQuaternion(ship.quaternion);
@@ -2716,16 +2776,16 @@ export async function initLanding(step) {
     $('lndTX').textContent = sgn(a.tiltX) + '°'; $('lndTY').textContent = sgn(a.tiltY) + '°';
     $('lndGX').textContent = a.gx == null ? '—' : sgn(a.gx) + '°'; $('lndGY').textContent = a.gy == null ? '—' : sgn(a.gy) + '°';
     const live = rigLive(), src = $('lndSource');
-    src.classList.toggle('live', source === 'rig' && live); src.classList.toggle('sim', source === 'sim');
-    $('lndSrcTitle').textContent = source === 'sim' ? 'SIMULATED TVC' : live ? (rig?.demo ? 'RIG · BENCH DEMO FEED' : 'RIG · LIVE') : 'RIG · NO DATA';
-    const attEl = $('lndAtt'); attEl.classList.toggle('live', source === 'rig' && live); attEl.classList.toggle('sim', source === 'sim'); attEl.classList.toggle('nodata', source === 'rig' && !live);
-    $('lndAttSrc').textContent = source === 'sim' ? (att.tvc ? 'TVC · Nano · sim' : 'TVC · off') : live ? (rig?.demo ? 'TVC · rig · demo feed' : 'TVC · rig · live') : 'TVC · rig · no data';
+    src.classList.toggle('live', source === 'powered' && live); src.classList.toggle('sim', source === 'sim');
+    $('lndSrcTitle').textContent = source === 'sim' ? 'SIMULATED TVC' : live ? (rig?.demo ? 'POWERED · DEMO FEED' : 'POWERED · LIVE') : 'POWERED · NO DATA';
+    const attEl = $('lndAtt'); attEl.classList.toggle('live', source === 'powered' && live); attEl.classList.toggle('sim', source === 'sim'); attEl.classList.toggle('nodata', source === 'powered' && !live);
+    $('lndAttSrc').textContent = source === 'sim' ? (att.tvc ? 'TVC · Nano · sim' : 'TVC · off') : live ? (rig?.demo ? 'TVC · powered · demo feed' : 'TVC · powered · live') : 'TVC · powered · no data';
     $('lndSrcSub').innerHTML = source === 'sim'
       ? (att.tvc ? 'Autopilot through the flip, then the Nano’s controller holds it to touchdown. <b>Gust</b> (G) shoves it.' : 'TVC is <b>off</b>: after the flip nothing holds it upright.')
       : live ? 'Autopilot through the flip, then the ship follows the real rocket. <b>Push it</b> and watch the TVC fight back.'
-      : 'Connect the Arduino (top bar) or switch to <b>Sim</b>.';
+      : 'Connect the Arduino (top bar) to run Powered · live, or switch to <b>Sim</b>.';
     $('lndHelp').title = $('lndSrcTitle').textContent + ' — ' + $('lndSrcSub').textContent + '\nKeys: Space play · B skip to flip · G gust · I link · H clean feed';
-    if (state === 'orbit') goBtn.disabled = source === 'rig' && !live;
+    if (state === 'orbit') goBtn.disabled = source === 'powered' && (!live || (poweredMode && powerState === 'safe'));
   }
 
   // ---------- Effects per frame (ground scene) ----------
@@ -2906,6 +2966,7 @@ export async function initLanding(step) {
     const dt = Math.min((now - last) / 1000, 0.1); last = now;
     if (document.body.dataset.tab !== 'landing') return;      // paused while another tab shows
     const sdt = paused ? 0 : dt;
+    powerStep();
     simClock += sdt;
     captions(); heroStep(); letterbox(false);
     if (inOrbit()) {
@@ -3010,8 +3071,8 @@ export async function initLanding(step) {
     };
   }
 
-  try { const s = localStorage.getItem('tvc-landing-src'); if (s === 'rig' || s === 'sim') source = s; } catch {}
-  setSource(source);
+  let savedSource = 'sim'; try { const s = localStorage.getItem('tvc-landing-src'); if (s === 'powered' || s === 'sim') savedSource = s; } catch {}
+  setSource(savedSource);
   setQuality(qName);
   $('lndQual').onclick = () => setQuality(Q_ORDER[(Q_ORDER.indexOf(qName) + 1) % Q_ORDER.length]);
   camera.position.copy(camOff);

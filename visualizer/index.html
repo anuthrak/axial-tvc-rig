@@ -1060,7 +1060,7 @@
     <!-- Top: one slim bar. Source and TVC, the cameras, settings -->
     <div class="lnd-top">
       <div class="lnd-seg" id="lndSrc" role="group" aria-label="Attitude source">
-        <button data-src="sim" title="No hardware: the Nano's controller flies a simulated attitude">Sim</button><button data-src="rig" title="The lander follows the real rocket on the desk rig">Rig · live</button>
+        <button data-src="sim" title="No hardware: the Nano's controller flies a simulated attitude">Sim</button><button data-src="powered" title="Armed, guarded EDF: the real rocket starts its landing burn at the flip">Powered · live</button>
       </div>
       <button id="lndTvc" class="lnd-chip sim-only" aria-label="TVC on/off" title="Switch the TVC off to see what happens without it"><span class="lbl">TVC: On</span></button>
       <i class="lnd-sep"></i>
@@ -1074,6 +1074,7 @@
           <button id="lndQual" title="Rendering quality (drops by itself if the frame rate stays low)"><span class="lbl">Quality: High</span></button>
           <button id="lndLink" title="Show or hide the TVC sphere and readouts (key I)"><span class="lbl">Link: On</span></button>
           <label class="lnd-loop" title="Start a new descent by itself after each landing: for the booth"><input type="checkbox" id="lndLoop"> Auto-loop</label>
+          <label class="lnd-loop lnd-power-ready" id="lndPowerReadyRow" hidden title="Required before the EDF can be armed"><input type="checkbox" id="lndPowerReady"> Kill switch tested · EDF guarded · clear of people</label>
           <div class="lnd-menu-keys">Space play · B skip to flip · G gust · I link · H clean feed</div>
         </div>
       </div>
@@ -1133,6 +1134,11 @@
           <span class="lnd-warp" id="lndWarp" hidden>×30 time warp</span>
         </div>
         <div class="lnd-loopnote" id="lndLoopNote"></div>
+        <div class="lnd-powered" id="lndPowered" hidden>
+          <div><span class="ms-label">Powered live</span><b id="lndPowerState">SAFE · MOTOR OFF</b></div>
+          <label>Burn <input id="lndPowerThr" type="range" min="15" max="40" step="5" value="25"><b id="lndPowerThrV">25%</b></label>
+          <button id="lndArm" class="lnd-chip">Arm EDF</button><button id="lndKill" class="lnd-chip lnd-kill">KILL / DISARM</button>
+        </div>
       </div>
 
       <!-- Right: the TVC, with your rocket in the sphere -->
