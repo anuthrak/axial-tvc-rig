@@ -41,7 +41,7 @@ visualizer/                      Web app (served by Vercel; see vercel.json)
 ├── throttle.js                  Tests → Throttle: CT-4 EDF throttle test, CSV + past runs
 ├── vector.js                    Tests → Thrust vector: CT-5 motor + gimbal on the pivot, no scale
 ├── stability.js                 Tests → Stability: IT-3 rig balance, motor off (CG vs pivot, friction, fix)
-├── landing.js                   Landing tab: Starship-style Mars landing, last 150 m flown by the real rig or simulated
+├── landing.js                   Landing tab: Starship-style Mars landing, Powered Live telemetry or simulated TVC
 ├── landing-sim.js               Landing tab physics (belly flop, flip, TVC landing, gusts, push timer); no Three.js
 ├── landing-orbit.js             Landing tab: Mars from orbit (planet, clouds, atmosphere glow, stars)
 ├── landing-look.js              Landing tab: looks, bloom + grading, lens flare, quality levels
@@ -109,7 +109,7 @@ Without the visualizer, type the same commands into the Serial Monitor (115200, 
 
 Three.js and Web Serial, with no build step.
 
-- **Landing** (home page): a Starship-style ship from Mars orbit to touchdown: plasma entry, belly flop and flip on autopilot, then the TVC lands it from right after the flip. **Rig · live**: the real rocket's tilt and nozzle on the desk rig are added to the ship's attitude, so pushing the real rocket pushes the ship. **Simulated**: no hardware; the Nano's controller flies it, with gusts (**Gust** or G), a **TVC: Off** switch, **Pause** (Space) and **Auto-loop** for a booth.
+- **Landing** (home page): a Starship-style ship from Mars orbit to touchdown: plasma entry, belly flop and flip on autopilot, then the TVC lands it from right after the flip. **Powered live**: the real Nano/EDF is armed at the simulated flip, while the bench rocket remains inside its safe tilt envelope; its live tilt and nozzle/gimbal telemetry drive the Mars ship, so pushing the real rocket pushes the ship. **Simulated**: no hardware; the Nano's controller flies it, with gusts (**Gust** or G), a **TVC: Off** switch, **Pause** (Space) and **Auto-loop** for a booth.
 - **Bench:** live 3D view of the rig from the Arduino, with readouts and a chart on the left and gimbal/link details on the right.
 
 **Live:** https://eg-rocket-tvc.vercel.app (every push to `main` redeploys)
