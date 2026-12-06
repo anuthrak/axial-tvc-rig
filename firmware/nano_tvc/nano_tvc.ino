@@ -92,7 +92,7 @@
 // a tilt beyond ABORT_TILT or any mode change. After a cut it stays off until ARM. (FREE only affects flight mode.)
 
 // Printed at boot; the visualizer shows it in the LINK table. Bump with CHANGELOG.md.
-const char FW_VERSION[] = "1.16.3";
+const char FW_VERSION[] = "1.16.4";
 
 // ===================== DEFAULTS =====================
 const int X_SERVO_PIN = 6;                  // v1.16.2: was D9 (D10 gave no signal on the rig Nano)
@@ -133,7 +133,7 @@ const float THRUST_MAX_G = 220.0;         // EDF static thrust at full throttle 
 const float THRUST_REF_G = 150.0;
 const float GMAX  = 10.0 * DEG_TO_RAD;    // gimbal travel (v1.14.0: was 8; the mount clears X +10/-15, Y +-15).
                                           // 10 deg x the ~4:1 linkage = 40 deg of servo, inside SERVO_RANGE.
-const float GRATE = 60.0 * DEG_TO_RAD;    // gimbal slew-rate limit (rad/s)
+const float GRATE = 100.0 * DEG_TO_RAD;   // gimbal slew-rate limit (rad/s); v1.16.4: was 60, ~MG90S speed through the ~6:1 linkage
 const float ABORT_TILT = 40.0 * DEG_TO_RAD;   // v1.16.3: was 35 (v1.15.1: was 25)
 const float REST_MOVE_CUT = 12.0 * DEG_TO_RAD;   // ARM REST: motor cut when this far from the rest attitude
 const float REST_MAX_TILT = 40.0 * DEG_TO_RAD;   // ARM REST: refuse a rest lean beyond this (rig stops are at ±30°)
