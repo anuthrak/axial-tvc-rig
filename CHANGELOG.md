@@ -3,14 +3,15 @@
 Visualizer and repo versions are tagged `vX.Y.Z`. Firmware versions (`FW_VERSION`, printed at boot) are noted per entry.
 
 ## [Unreleased]
-Firmware v1.16.2 (reflash needed).
+Firmware v1.16.3 (reflash needed).
 
 ### Added
 - **Landing -> Powered live** replaces the old Rig live mode. It runs the Mars landing sequence with the real Nano/EDF link: the belly flop and flip remain simulated, the physical burn begins at the simulated flip, and the physical rocket's telemetry drives the Mars ship's terminal TVC attitude.
-- Powered Live safety controls: the kill-switch/EDF checklist, 15-40% throttle limit, explicit Arm EDF and KILL-DISARM controls, link/firmware status, conservative browser-side 18 degree tilt cut, and hardware-cut handling for THR,CUT, ABORT,TILT, ERR,..., or a lost watchdog link.
+- Powered Live safety controls: the kill-switch/EDF checklist, 15-40% throttle limit, explicit Arm EDF and KILL-DISARM controls, link/firmware status, browser-side tilt cut at the same 40° as the firmware, and hardware-cut handling for THR,CUT, ABORT,TILT, ERR,..., or a lost watchdog link.
 - The correct powered arm sequence is now RUN -> ARM -> THR 0; the UI waits for the Nano's replies before sending throttle. During the B/skip-to-flip fast-forward it disarms first, then re-arms at the flip so the serial watchdog cannot cut the EDF unexpectedly.
 
 ### Changed
+- **Tilt abort 40°** (firmware v1.16.3, `ABORT_TILT`, was 35°): the gimbal-centring abort and the flight-mode motor tilt cut. The visualizer follows: the Landing sim loses the ship past 40° (`ABORT_DEG`, was 25°), the Powered Live browser cut is 40° (was 18°), the attitude sphere's red ring and the Bench chart's abort lines sit at 40°, and the System check tilt-cut step asks for 40° on v1.16.3+. The desk rig's stops are at ±30°, so on the rig the tilt cut can't trip before the rocket hits a stop.
 - **Servo pins moved to D6 (X) and D7 (Y)** (firmware v1.16.2, also the CT-1 sketch and the Wokwi wiring): D10 gave no signal on the rig Nano. Move the X servo signal from D9 to D6 and the Y servo signal from D10 to D7. The Calibrate pin labels say D6 / D7. `SET SWAP` still swaps the two roles.
 - In Powered Live, the physical rocket is the authoritative source for the displayed nozzle/gimbal during flip and terminal TVC: pushing the real rocket is reflected by the Mars ship. The bench rocket stays within its safe upright tilt envelope; it does not physically perform the simulated ~84 degree belly flop.
 

@@ -349,8 +349,8 @@ export function initSysCheck({ send, link }) {
     say('Re-arming for the tilt cut…');
     await armMotor();
     await reach(15);
-    const lim = fwAtLeast(link().fw, [1, 15, 1]) ? 35 : 25;   // firmware v1.15.1 raised the tilt cut from 25° to 35°
-    say(`Tip the breadboard past ${lim}° toward +X or +Y (${lim === 35 ? 'well over' : 'about'} a third of the way to on its side) and hold. The Nano should cut the motor.`);
+    const lim = fwAtLeast(link().fw, [1, 16, 3]) ? 40 : fwAtLeast(link().fw, [1, 15, 1]) ? 35 : 25;   // tilt cut: 25° → 35° (v1.15.1) → 40° (v1.16.3)
+    say(`Tip the breadboard past ${lim}° toward +X or +Y (${lim === 25 ? 'about' : 'well over'} a third of the way to on its side) and hold. The Nano should cut the motor.`);
     expectCut = true; cut = null;
     const t0 = performance.now();
     try { await until(() => cut && cut.t > t0, 20000, 'no cut'); }

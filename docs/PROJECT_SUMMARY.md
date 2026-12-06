@@ -98,7 +98,7 @@ Current firmware **v1.6.0** (`firmware/nano_tvc`):
 - 100 Hz loop, complementary filter (α 0.98), MPU DLPF 44 Hz, gyro ±500 °/s, D-term from the gyro rate.
 - PID per axis with the starting gains below, gimbal clamped to ±8° and slew-limited, servo pulses via
   `writeMicroseconds` (fractional degrees), linkage ratio and trims from EEPROM.
-- Tilt abort > 25°: gimbal centres immediately, re-arms after 1 s back within 5° (or `RUN`).
+- Tilt abort > 40° (firmware v1.16.3; was 35°, 25° before v1.15.1): gimbal centres immediately, re-arms after 1 s back within 5° (or `RUN`).
 - Free-test (`FREE ON|OFF`) for tilting by hand: no abort, half gains, same ±8° limit; off at every restart, never saved.
 - IMU mounting remap (any orientation), set by calibration.
 - Throttle test (v1.9.0): ESC on D3, motor runs only in calibration mode after `ARM`, 85 % cap, 50 %/s ramp-up, cut on
@@ -240,6 +240,14 @@ tower catch with the chopstick tower → full reusable mini mission.
   **−Y A/B:** side slot taped → ~2.2° / ~1.2° off the stop by 60 % (14.0° / 9.7° rests); tape removed → ~0° (15.3°
   rest, pressed into the stop the whole ramp). So the −Y cutout is part of the −Y force too; what is left is most likely
   the open ring around the motor tube at the tail.
+- Dec 6: firmware v1.16.3 (tilt abort 40°). **ST-2 passes 8/8 at the default gains 2.5 / 0.9 / 0.3, 60 %, ~10° pushes:**
+  +X 0.84 s / 0 %, −X 0.73 s / 6 %, −Y 0.77–0.85 s / 9–17 %, +Y 1.47–1.66 s / 23–28 % (the weakest side, nearest the
+  30 % limit). What got there: IT-3 showed X pivot friction ±8.2° and X resting at −12.5°; a drop of oil on the X pivot
+  screw tips took the friction to 0 and the lean went with it (later releases stop either side of upright). In a calm 60 %
+  hold the gimbal again sat at −5.2° / −4.7° (the cutout force), leaving ~5° of travel on the − side, so pushes
+  overshot hard into −X / −Y and +Y pushes of 20°+ never came back. Re-trimming the servo centres to the calm-hold
+  position brought the hold gimbal to about ±1.5° and the tilt to ±0.1°. With the trim, Kd 0.7 failed +Y (31–39 %
+  overshoot) and Kd 0.9 passed everything; Kd 0.6 was faster but overshot harder.
 - EDF + ESC arrived: measure the duct OD (≤ 31.6 mm fits the Ø32 bore), real EDF dimensions, ESC location
   (assumed ~172 mm in part A) and design the EDF retainer.
 - Weigh every part and update COMPONENTS in the body model (real CG, mass).

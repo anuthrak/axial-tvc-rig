@@ -30,7 +30,7 @@ const PHASE_LOOKS = {
   belly: h => ['B', 'A', clamp((7000 - h) / 5000, 0, 1)],
   flip: () => ['B', 'A', 0.85], tvc: () => ['A'], landed: () => ['A'], crashed: () => ['C', 'A', 0.35],
 };
-const GUST_SCALE = 0.85;   // of demo-sim's gust: with the TVC on, one gust peaks under ~21° (200 random runs, never past the 25° abort)
+const GUST_SCALE = 0.85;   // of demo-sim's gust: with the TVC on, one gust peaks under ~21° (200 random runs, never past the 25° abort the gusts were tuned against; the abort is now 40°)
 
 export async function initLanding(step, bench = null) {
   const serial = bench ? { send: bench.send, link: bench.link } : { send: () => {}, link: () => ({ port: false, demo: false }) };
@@ -1452,7 +1452,7 @@ export async function initLanding(step, bench = null) {
   function powerStep() {
     if (!poweredMode || powerState === 'safe') return;
     if (!serial.link().port || !rigLive() || paused || state === 'falling' || state === 'tipping' || ended()) { disarmPowered(); return; }
-    if (rig && L.tiltOf(rig.tiltX, rig.tiltY) > 18) { disarmPowered(); setStrip('<b>SAFETY CUT</b> · tilt over 18°', 4000, 'bad'); refresh(); return; }
+    if (rig && L.tiltOf(rig.tiltX, rig.tiltY) > L.ABORT_DEG) { disarmPowered(); setStrip(`<b>SAFETY CUT</b> · tilt over ${L.ABORT_DEG}°`, 4000, 'bad'); refresh(); return; }
     const phase = state === 'flight' ? flight.s.phase : '';
     const target = phase === 'flip' || phase === 'tvc' ? Number(powerThr.value) : 0;
     if (target !== powerTarget) { serial.send('THR ' + target); powerTarget = target; }
@@ -2532,7 +2532,7 @@ export async function initLanding(step, bench = null) {
   const insCam = new THREE.PerspectiveCamera(30, 1, 0.01, 20);
   insCam.position.set(1.15, 0.55, 1.45); insCam.lookAt(0, 0.0, 0);
   // The sphere: a wireframe globe fixed to the world round your rocket (centred on its CG): latitude rings every 30° with
-  // the horizon brighter, meridians every 30°, the 10° ring and the 25° abort ring (red) from straight up, and a dot where
+  // the horizon brighter, meridians every 30°, the 10° ring and the 40° abort ring (red) from straight up, and a dot where
   // the nose points. Lines on the far side fade, so it reads as a globe with no fill or glass.
   const SPH_R = 0.44;
   const wireMat = (col, op) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false,
@@ -2545,7 +2545,7 @@ export async function initLanding(step, bench = null) {
   const sphWire = [];
   for (const p of [30, 60, 120, 150]) sphWire.push(latLine(p * DEG, wireMat(0xffffff, 0.16)));
   for (let m = 0; m < 6; m++) { const az = m * 30 * DEG; sphWire.push(circle(a => new THREE.Vector3(Math.sin(a) * Math.cos(az) * SPH_R, Math.cos(a) * SPH_R, Math.sin(a) * Math.sin(az) * SPH_R), wireMat(0xffffff, 0.16))); }
-  const sphRings = [latLine(Math.PI / 2, wireMat(0xffffff, 0.6)), latLine(10 * DEG, wireMat(0xffffff, 0.4)), latLine(25 * DEG, wireMat(0xff4d5e, 0.7))];
+  const sphRings = [latLine(Math.PI / 2, wireMat(0xffffff, 0.6)), latLine(10 * DEG, wireMat(0xffffff, 0.4)), latLine(L.ABORT_DEG * DEG, wireMat(0xff4d5e, 0.7))];
   const sphNose = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); sphNose.renderOrder = 6;
   insScene.add(sphNose, ...sphWire, ...sphRings);
   insScene.add(new THREE.HemisphereLight(0xcfd8ff, 0x3a2a20, 1.1));

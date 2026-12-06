@@ -26,7 +26,7 @@ the BEC + rail, never to the Nano's 5V or VIN**, so the diagram leaves servo V+ 
 ## Things to try
 
 - **Controller:** click the MPU-6050 and drag its tilt sliders. The X and Y servo horns follow the lean (flight mode).
-  Past 25° the gimbal centres (`ABORT,TILT`); `FREE ON` turns that off.
+  Past 40° the gimbal centres (`ABORT,TILT`); `FREE ON` turns that off.
 - **Calibration mode:** type `CAL` in the serial monitor: servos centre, `CAL,…` lines stream at 50 Hz with the gyro rates.
   `SWEEP CIRCLE`, `GIM 4 0`, `PULSE X` move the gimbal.
 - **Motor signal:** in `CAL`, type `ARM`, then `THR 30`: the grey "ESC" horn starts to move (1000 µs = 0 %,

@@ -33,7 +33,7 @@ SHIP.aEnd = Math.PI * (SHIP.D / 2) ** 2;
 
 export const H_START = 8000;         // the belly flop starts this high (the cut from the orbit scene)
 export const PAD_R = 25;             // landing pad radius
-export const ABORT_DEG = 25;         // TVC deviation past this = the ship is lost (same abort as the firmware)
+export const ABORT_DEG = 40;         // TVC deviation past this = the ship is lost (same abort as the firmware, v1.16.3+)
 export const LAND_OK_DEG = 8;        // touchdown tilt for a clean landing
 export const TIP_DEG = 15;           // touchdown tilt past which it falls over
 export const LEGS_AT = 220;          // legs deploy below this height (in the ground telephoto shot)

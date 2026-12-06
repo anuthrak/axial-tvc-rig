@@ -783,13 +783,13 @@ export function initBench() {
     if (chart.width !== w * dpr) { chart.width = w * dpr; chart.height = h * dpr; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const RANGE = 35; // ±35° of tilt visible
+    const RANGE = 45; // ±45° of tilt visible (abort lines at ±40°)
     const L = 22;     // left gutter for axis labels
     const yOf = v => h / 2 - (v / RANGE) * (h / 2 - 6);
     // Faint grid: every 10° and every 2 s, with small muted axis labels
     ctx.lineWidth = 1; ctx.font = '500 9px "Barlow Condensed", sans-serif';
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    for (let v = -30; v <= 30; v += 10) {
+    for (let v = -40; v <= 40; v += 10) {
       const y = Math.round(yOf(v)) + 0.5;
       ctx.strokeStyle = v === 0 ? '#2c2f36' : '#16171b';
       ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w, y); ctx.stroke();
@@ -801,7 +801,7 @@ export function initBench() {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
     }
     ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(255,77,94,.55)';
-    [25, -25].forEach(v => { ctx.beginPath(); ctx.moveTo(L, yOf(v)); ctx.lineTo(w, yOf(v)); ctx.stroke(); });
+    [40, -40].forEach(v => { ctx.beginPath(); ctx.moveTo(L, yOf(v)); ctx.lineTo(w, yOf(v)); ctx.stroke(); });
     ctx.setLineDash([]);
     const now = performance.now();
     const xOf = t => w - ((now - t) / 10000) * (w - L);

@@ -15,7 +15,7 @@ const GUSTS = [
   { dir: 180, accel: 300, dur: 0.30 },
 ];
 
-// Dragging: the most it can be held at (just inside the 25° abort) and how fast it can be flicked on release
+// Dragging: the most it can be held at (just inside the old 25° abort; the firmware now aborts at 40°) and how fast it can be flicked on release
 export const HOLD_MAX_DEG = 24;
 const HOLD_RATE = 200 * DEG, RELEASE_RATE = 40 * DEG;
 const clamp = (v, lim) => Math.max(-lim, Math.min(lim, v));

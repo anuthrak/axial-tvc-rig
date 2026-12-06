@@ -72,7 +72,7 @@ To regenerate the CAD: `pip install cadquery trimesh shapely rtree scipy matplot
 Open `firmware/nano_tvc/nano_tvc.ino` in the Arduino IDE (board: Arduino Nano; libraries: Adafruit MPU6050, Servo). It prints `TVC firmware vX.Y.Z` at boot, which the visualizer shows in its LINK panel.
 
 - 100 Hz loop, complementary filter, PID per axis (starting gains Kp 2.5, Kd 0.55, Ki 0.3, scaled by thrust), gimbal limited to ±8°, servo pulses in microseconds.
-- Tilt beyond 35° (25° before firmware v1.15.1) centres the gimbal and prints `ABORT,TILT`; it re-arms after a second back within 5°.
+- Tilt beyond 40° (35° before firmware v1.16.3, 25° before v1.15.1) centres the gimbal and prints `ABORT,TILT`; it re-arms after a second back within 5°.
 - **Free-test** (Tests → Free-hand, or `FREE ON|OFF`) is for tilting the rocket by hand: no tilt abort, half gains, same ±8° limit. It starts off every time the Nano restarts.
 - The MPU6050 can be mounted any way round (on the sled it stands on the vertical breadboard); calibration maps it to the rocket's axes.
 - ESC signal on **D3**. The motor only runs in the throttle test (calibration mode, after `ARM`), capped at 85 %; flight mode holds the ESC at zero and the controller still runs as if at full throttle.

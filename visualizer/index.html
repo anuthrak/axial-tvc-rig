@@ -255,7 +255,7 @@
     <div class="panel chart-panel">
       <h2>Pitch · Yaw tilt<span>Last 10 s</span></h2>
       <canvas id="chart"></canvas>
-      <div class="legend"><span><i style="background:var(--pitch)"></i>Pitch</span><span><i style="background:var(--yaw)"></i>Yaw</span><span><i style="background:none;border-top:1px dashed var(--warn);height:0;vertical-align:3px"></i>±25° abort (35° from firmware v1.15.1)</span></div>
+      <div class="legend"><span><i style="background:var(--pitch)"></i>Pitch</span><span><i style="background:var(--yaw)"></i>Yaw</span><span><i style="background:none;border-top:1px dashed var(--warn);height:0;vertical-align:3px"></i>±40° abort (35° before firmware v1.16.3)</span></div>
     </div>
 
     <div class="panel">
@@ -609,7 +609,7 @@
       <div class="cal-body" id="thBody">
         <!-- 1 Safety -->
         <div class="cal-step th-step" data-tab="0">
-          <p class="cal-p">Runs the EDF from the visualizer and records thrust against throttle. The gimbal is held at centre. The throttle is capped at 85 % (the 10 A supply), rises at most 50 %/s and drops at once. The motor stops if this page goes quiet for 0.5 s, the rocket leans past 35° (25° before firmware v1.15.1), you leave this panel or the tab, or press <b>Stop motor</b> / <b>Space</b>.</p>
+          <p class="cal-p">Runs the EDF from the visualizer and records thrust against throttle. The gimbal is held at centre. The throttle is capped at 85 % (the 10 A supply), rises at most 50 %/s and drops at once. The motor stops if this page goes quiet for 0.5 s, the rocket leans past 40° (35° before firmware v1.16.3), you leave this panel or the tab, or press <b>Stop motor</b> / <b>Space</b>.</p>
           <ul class="th-check" id="thCheck">
             <li><label><input type="checkbox"> Rocket held: clamped on the rig, or standing on the scale with the stand</label></li>
             <li><label><input type="checkbox"> Intake and outlet clear: no fingers, cables, paper or loose screws</label></li>
@@ -690,7 +690,7 @@
           <p class="cal-p">The controller runs as in flight. Tilt the rocket by hand: the gimbal should tilt the top of the motor <b>toward</b> the lean, so the thrust would push the tail back under the rocket. The motor stays off (the ESC is held at zero in flight mode).</p>
           <div class="fh-toggle">
             <button id="freeBtn" class="fh-free" disabled title="No tilt abort, half gains, same ±10° limit. Turns off when you close this test or the Nano restarts (firmware v1.5.0+)"><span class="fh-off">Free-test off</span><span class="fh-on">Free-test on</span></button>
-            <p class="cal-p">Free-test removes the tilt abort (35°; 25° before firmware v1.15.1) and halves the gains so you can move the rocket around freely.</p>
+            <p class="cal-p">Free-test removes the tilt abort (40°; 35° before firmware v1.16.3) and halves the gains so you can move the rocket around freely.</p>
           </div>
           <div class="fh-checks">
             <div class="fh-check x"><span class="cal-name">X axis</span><b id="fhDirX">—</b><small id="fhDirXs">Lean past 2° to check</small></div>
@@ -919,7 +919,7 @@
             <li><label><input type="checkbox"> Intake and outlet clear, EDF retainer in, fuse fitted, 12 V plug or kill switch within reach</label></li>
             <li><label><input type="checkbox"> Eye protection on; you hold the rocket by the nose, never over the intake</label></li>
           </ul>
-          <p class="cal-p">The Nano cuts the motor past 35° of tilt (25° on v1.15.0), if it stops hearing this page for 0.5 s, and on Stop motor or Space. Needs firmware v1.15.0.</p>
+          <p class="cal-p">The Nano cuts the motor past 40° of tilt (35° before v1.16.3), if it stops hearing this page for 0.5 s, and on Stop motor or Space. Needs firmware v1.15.0.</p>
         </div>
         <!-- 2 Fly -->
         <div class="cal-step rc-step" data-tab="1" hidden>
@@ -1004,7 +1004,7 @@
           <p class="cal-p" id="swGainNote"></p>
           <div class="cal-acts"><button id="swGo" class="primary">Arm &amp; fly</button><button id="swStop">Stop motor</button><button id="swClean">Clean view (F)</button><button id="swCopyTuned">Sliders = tuned</button></div>
           <p class="cal-note" id="swNote"></p>
-          <p class="cal-p">The Nano cuts the motor past 35° of tilt, after 0.5 s without this page, and on Stop motor / Space / Esc. In <b>TVC off</b> a top-heavy rocket falls until that cut: keep out of its swing.</p>
+          <p class="cal-p">The Nano cuts the motor past 40° of tilt (35° before v1.16.3), after 0.5 s without this page, and on Stop motor / Space / Esc. In <b>TVC off</b> a top-heavy rocket falls until that cut: keep out of its swing.</p>
           <details class="cal-measure" open>
             <summary>By loop mode</summary>
             <table class="lz-tab rc-tab">
@@ -1145,7 +1145,7 @@
       <div class="lnd-att" id="lndAtt">
         <div class="lnd-att-h"><i></i><span id="lndAttSrc">TVC · Nano · sim</span></div>
         <div class="lnd-att-row">
-          <div class="lnd-sphere" id="lndSphere" title="Your rocket: its tilt and nozzle, inside a ball fixed to the world (rings at 10° and the 25° abort)"></div>
+          <div class="lnd-sphere" id="lndSphere" title="Your rocket: its tilt and nozzle, inside a ball fixed to the world (rings at 10° and the 40° abort)"></div>
           <div class="lnd-attv">
             <div class="ms-label" id="lndTiltL">Tilt</div><div class="lnd-big"><b id="lndTilt">0.0°</b></div>
             <div class="lnd-kv"><span class="p">Tilt X <b id="lndTX">+0.0°</b> Y <b id="lndTY">+0.0°</b></span></div>

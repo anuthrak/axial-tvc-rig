@@ -7,7 +7,7 @@
 //             still within 90 % of the peak; it has recovered once it stays within ±BAND for SETTLE_MS (recover time
 //             runs from the let-go). Overshoot = how far past upright along the push, as a share of the peak.
 //   hold      RMS tilt over the last HOLD_S seconds of calm flight (samples outside pushes).
-// Safety, as in Recovery: the Nano cuts the motor past its tilt cut (35° from v1.15.1), after 0.5 s without a line from this
+// Safety, as in Recovery: the Nano cuts the motor past its tilt cut (40° from v1.16.3), after 0.5 s without a line from this
 // page, and on CAL / RUN / FREE ON; here on Stop motor / Space / Esc, closing the panel, leaving the tab, hiding the
 // page, a lost link or stale telemetry. Throttle above 60 % needs the kill-switch box ticked.
 import { Chart } from './tcharts.js';
@@ -149,7 +149,7 @@ export function initShowcase({ send, link }) {
     else if (p[0] === 'CAL' && p.length >= 5) { if (calOn !== true) { calOn = true; if (open && phase !== 'arming') send('RUN'); } }
     else if (p[0] === 'PID' && p.length >= 4) { pidReply = { kp: +p[1], kd: +p[2], ki: +p[3] }; flying = pidReply; }
     else if (p[0] === 'THR' && p[1] === 'CUT') {
-      const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', TILT: 'the rocket leaned past the tilt cut (35°; 25° before firmware v1.15.1)', MODE: 'the Nano changed mode' }[p[2]] || p[2];
+      const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', TILT: 'the rocket leaned past the tilt cut (40°; 35° before firmware v1.16.3)', MODE: 'the Nano changed mode' }[p[2]] || p[2];
       armed = false;
       if (busy()) abort(`Motor cut by the Nano: ${why}.`, true);
     } else if (p[0] === 'THR' && p.length >= 5) {
