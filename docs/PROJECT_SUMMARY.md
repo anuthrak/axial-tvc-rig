@@ -242,8 +242,8 @@ tower catch with the chopstick tower → full reusable mini mission.
   the open ring around the motor tube at the tail.
 - Dec 6: firmware v1.16.3 (tilt abort 40°). **ST-2 passes 8/8 at the default gains 2.5 / 0.9 / 0.3, 60 %, ~10° pushes:**
   +X 0.84 s / 0 %, −X 0.73 s / 6 %, −Y 0.77–0.85 s / 9–17 %, +Y 1.47–1.66 s / 23–28 % (the weakest side, nearest the
-  30 % limit). What got there: IT-3 showed X pivot friction ±8.2° and X resting at −12.5°; a drop of oil on the X pivot
-  screw tips took the friction to 0 and the lean went with it (later releases stop either side of upright). In a calm 60 %
+  30 % limit). Pivots are now on bearings (were screw tips). What got there: IT-3 showed X pivot friction ±8.2° and X
+  resting at −12.5°; on the next IT-3 the friction was 0 and the lean had gone (releases stop either side of upright). In a calm 60 %
   hold the gimbal again sat at −5.2° / −4.7° (the cutout force), leaving ~5° of travel on the − side, so pushes
   overshot hard into −X / −Y and +Y pushes of 20°+ never came back. Re-trimming the servo centres to the calm-hold
   position brought the hold gimbal to about ±1.5° and the tilt to ±0.1°. With the trim, Kd 0.7 failed +Y (31–39 %
