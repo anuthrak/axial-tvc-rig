@@ -137,7 +137,7 @@ export function initRecovery({ send, link }) {
   // ---------- Firmware lines ----------
   function handle(line) {
     const p = line.split(',');
-    if (p[0] === 'CFG') cfg = { xd: +p[3], yd: +p[4], spg: +p[7], spgy: p.length >= 13 ? +p[12] : +p[7] };
+    if (p[0] === 'CFG') cfg = { xc: +p[1], yc: +p[2], xd: +p[3], yd: +p[4], spg: +p[7], spgy: p.length >= 13 ? +p[12] : +p[7] };
     else if (p[0] === 'CAL' && p[1] === 'ON') { calOn = true; if (open) send('RUN'); }
     else if (p[0] === 'CAL' && p[1] === 'OFF') calOn = false;
     else if (p[0] === 'CAL' && p.length >= 5) { if (calOn !== true) { calOn = true; if (open && phase !== 'arming') send('RUN'); } }
@@ -161,7 +161,7 @@ export function initRecovery({ send, link }) {
     const v = line.split(',').map(Number);
     if (v.length < 7 || v.slice(0, 7).some(x => !Number.isFinite(x))) return;
     calOn = false;
-    const sx = v[1] - 90, sy = v[2] - 90;
+    const sx = v[1] - (cfg?.xc ?? 90), sy = v[2] - (cfg?.yc ?? 90);   // deflection from the servo centres
     const s = { t: performance.now(), tx: v[3], ty: v[4], gx: sx * (cfg?.xd || 1) / (cfg?.spg || 4), gy: sy * (cfg?.yd || 1) / (cfg?.spgy || 4) };
     live = s; lastSample = s.t;
     if (phase === 'flying') detect(s);

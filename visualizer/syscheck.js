@@ -87,7 +87,7 @@ export function initSysCheck({ send, link }) {
       const v = p.map(Number);
       if (v.length >= 5 && v.slice(0, 5).every(Number.isFinite)) {
         const dx = cfg?.xd || 1, dy = cfg?.yd || 1;
-        fl.push({ t: now, tx: v[3], ty: v[4], gx: (v[1] - 90) * dx / spg('x'), gy: (v[2] - 90) * dy / spg('y') });
+        fl.push({ t: now, tx: v[3], ty: v[4], gx: (v[1] - (cfg?.xc ?? 90)) * dx / spg('x'), gy: (v[2] - (cfg?.yc ?? 90)) * dy / spg('y') });
         while (fl.length && now - fl[0].t > 15000) fl.shift();
       }
     }

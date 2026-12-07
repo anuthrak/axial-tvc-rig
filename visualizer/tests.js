@@ -51,11 +51,11 @@ export function initTests({ calib, laser, throttle, vector, stability, recovery,
       return;
     }
     if (/^[A-Z]+,/.test(line)) return;
-    // Flight telemetry: roll, X servo (90 = centre), Y servo, tiltX, tiltY
+    // Flight telemetry: roll, X servo, Y servo, tiltX, tiltY (servo deflection from the centres XC / YC)
     const v = p.map(Number);
     if (v.length < 5 || v.slice(0, 5).some(x => !Number.isFinite(x))) return;
     T.mode = 'flight'; T.t = now;
-    T.sx = v[1] - 90; T.sy = v[2] - 90;
+    T.sx = v[1] - (cfg?.xc ?? 90); T.sy = v[2] - (cfg?.yc ?? 90);
     T.gx = T.sx * dir('x') / spg('x'); T.gy = T.sy * dir('y') / spg('y');
     T.tx = v[3]; T.ty = v[4]; T.rx = T.ry = null;
     if (T.thr != null && now - T.thrT > 1500) T.thr = T.tgt = null;
@@ -65,8 +65,8 @@ export function initTests({ calib, laser, throttle, vector, stability, recovery,
 
   // ---------- Test list: one open at a time ----------
   const fh = { open: false, isOpen: () => fh.open, close: () => fhHide(), refresh: () => fhRender() };
-  const tests = { sc: syscheck, cal: calib, fh, lz: laser, th: throttle, vc: vector, st: stability, rc: recovery, sw: showcase };
-  const btnOf = { sc: 'scBtn', cal: 'calBtn', fh: 'fhBtn', lz: 'lzBtn', th: 'thBtn', vc: 'vcBtn', st: 'stBtn', rc: 'rcBtn', sw: 'swBtn' };
+  const tests = { sc: syscheck, cal: calib, fh, lz: laser, th: throttle, vc: vector, st: stability, rc: recovery };   // Showcase has its own tab
+  const btnOf = { sc: 'scBtn', cal: 'calBtn', fh: 'fhBtn', lz: 'lzBtn', th: 'thBtn', vc: 'vcBtn', st: 'stBtn', rc: 'rcBtn' };
   for (const [key, id] of Object.entries(btnOf)) {
     // Capture: runs before the module's own onclick (which toggles). Clicking the open test does nothing;
     // clicking another closes the open one first (Calibrate may ask about unsaved changes and stay open).
@@ -161,9 +161,9 @@ export function initTests({ calib, laser, throttle, vector, stability, recovery,
   const X = css('--pitch'), Y = css('--yaw'), N = css('--muted'), W = css('--text');
   const tile = (forTests) => { const d = document.createElement('div'); d.dataset.for = forTests; $('tCharts').appendChild(d); return d; };
   const C = {
-    tilt: new Chart(tile('home sc cal lz rc sw'), { title: 'Tilt', sub: 'After level trim · 10 s', unit: '°', symmetric: true, minRange: 4,
+    tilt: new Chart(tile('home sc cal lz rc'), { title: 'Tilt', sub: 'After level trim · 10 s', unit: '°', symmetric: true, minRange: 4,
       series: [{ id: 'x', label: 'X', color: X }, { id: 'y', label: 'Y', color: Y }] }),
-    servo: new Chart(tile('home sc cal fh lz rc sw'), { title: 'Gimbal', sub: 'Commanded, from the servo position · 10 s', unit: '°', symmetric: true, minRange: 4,
+    servo: new Chart(tile('home sc cal fh lz rc'), { title: 'Gimbal', sub: 'Commanded, from the servo position · 10 s', unit: '°', symmetric: true, minRange: 4,
       series: [{ id: 'x', label: 'X', color: X }, { id: 'y', label: 'Y', color: Y }] }),
     fhX: new Chart(tile('fh'), { title: 'X axis', sub: 'Lean and the gimbal answer · 10 s', unit: '°', symmetric: true, minRange: 4,
       series: [{ id: 't', label: 'Lean X', color: X }, { id: 'g', label: 'Gimbal X', color: N, dash: true }] }),

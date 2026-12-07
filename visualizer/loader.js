@@ -42,7 +42,7 @@
   function goalAt(now) {
     if (doneReq) return 1;
     const next = STAGES.find(s => s > target + 1e-6) ?? 1;
-    return target + (next - target) * 0.85 * (1 - Math.exp(-(now - setAt) / 1500));
+    return target + (next - target) * 0.85 * (1 - Math.exp(-Math.max(0, now - setAt) / 1500));   // a frame stamped before the checkpoint must not go negative
   }
   // Eases toward the goal (~0.3 s time constant) but never faster than a full bar per 1.2 s, so checkpoints glide
   // instead of jumping. Runs on animation frames while visible, on a timer when hidden so loading still finishes.

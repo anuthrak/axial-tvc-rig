@@ -17,7 +17,7 @@ await step(0.3, 'Building bench rig');
 const bench = initBench();
 initTests(bench);
 
-// ---------- Tabs: the serial log moves to the Tests tab ----------
+// ---------- Tabs: the serial log moves to the Showcase and Tests tabs ----------
 const view = $('view');
 const benchMain = $('benchMain');
 const serialLog = $('serialLog'), logHome = serialLog.parentElement;
@@ -28,6 +28,7 @@ function setTab(name) {
   $('crumb').textContent = name;
   benchMain.prepend(view);
   if (name === 'tests') $('tLogSlot').appendChild(serialLog);
+  else if (name === 'show') $('swLogSlot').appendChild(serialLog);
   else logHome.appendChild(serialLog);
   lockWidths();
   try { localStorage.setItem('tvc-tab', name); } catch {}
@@ -74,6 +75,8 @@ document.addEventListener('tvc:reveal', ({ detail: { quick } }) => {
   const g = quick ? 12 : 40;   // panels land around when the camera does (~2 s)
   if (document.body.dataset.tab === 'landing') {
     bootHUD([['header'], ['.lnd-controls'], ['.lnd-source'], ['.lnd-alt'], ['.lnd-center'], ['.lnd-att']], quick ? 0 : 120, g);
+  } else if (document.body.dataset.tab === 'show') {
+    bootHUD([['header'], ['.sw-bar'], ['.sw-stage'], ['.sw-ctl'], ['.sw-row .t-tile']], quick ? 0 : 120, g);
   } else if (document.body.dataset.tab === 'tests') {
     bootHUD([['header'], ['.t-rail > *'], ['.t-strip'], ['#testsHome, .cal:not([hidden])'], ['.t-viz .t-tile']], quick ? 0 : 120, g);
   } else {
@@ -82,10 +85,10 @@ document.addEventListener('tvc:reveal', ({ detail: { quick } }) => {
 });
 
 $('appVersion').textContent = 'v' + VERSION;
-// Landing is the home page; Bench or Tests only if that's where the viewer last was
+// Landing is the home page; Bench, Showcase or Tests only if that's where the viewer last was
 let savedTab = null;
 try { savedTab = localStorage.getItem('tvc-tab'); } catch {}
-setTab(['bench', 'tests'].includes(savedTab) ? savedTab : 'landing');
+setTab(['bench', 'show', 'tests'].includes(savedTab) ? savedTab : 'landing');
 // Footer loader previews (temporary): Fuel / Arc
 document.querySelectorAll('[data-ld]').forEach(b => { b.onclick = () => loader?.preview(b.dataset.ld); });
 loader?.set(1, 'Ready');
