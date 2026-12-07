@@ -1005,7 +1005,21 @@ body[data-test="sw"] .sw-stage { display: flex; }
 .sw-meta span { font: 500 12px var(--label); letter-spacing: .08em; color: var(--muted); white-space: nowrap; }
 .sw-keys { margin-left: auto; font: 500 10px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
 .sw-top button[hidden] { display: none; }
-.sw-views { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(230px, 0.9fr); gap: 10px; min-height: 0; }
+.sw-views { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 2fr) minmax(230px, 0.9fr); gap: 10px; min-height: 0; }
+/* The Bench's 3D rocket, borrowed into the stage (rig hidden); the tilt / nozzle readouts sit over its top edge */
+.sw-3d { position: relative; padding: 0; overflow: hidden; min-height: 320px; }
+.sw-3d-host { position: absolute; inset: 0; }
+.sw-3d-host canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; touch-action: none; }
+.sw-3d .sw-read { position: absolute; left: 10px; right: 10px; top: 8px; display: flex; gap: 18px; pointer-events: none; }
+.sw-read > span { padding-bottom: 4px; }
+.sw-read > span.x { box-shadow: inset 0 -2px 0 var(--pitch); } .sw-read > span.y { box-shadow: inset 0 -2px 0 var(--yaw); }
+.sw-progs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.sw-progs button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 2px; text-transform: none; letter-spacing: .04em; }
+.sw-progs button b { font: 600 12px var(--label); letter-spacing: .06em; white-space: nowrap; }
+.sw-progs button small { font: 500 9px var(--label); color: var(--dim); }
+.sw-progs button.on { background: var(--text); border-color: var(--text); color: #000; }
+.sw-progs button.on small { color: #444; }
+#swPanel [hidden] { display: none !important; }
 .sw-view { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 .sw-view figcaption { font: 600 13px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sw-view figcaption b { font: 500 26px/1 var(--cond); color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
@@ -1055,7 +1069,7 @@ body.sw-clean .sw-chart { display: flex; }
 .sw-sliders label { display: grid; grid-template-columns: 26px minmax(0, 1fr) 40px; gap: 8px; align-items: center; font: 600 11px var(--label); letter-spacing: .1em; color: var(--muted); }
 .sw-sliders b { font: 500 14px var(--cond); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
 #swPanel #swState.bad { color: var(--warn); }
-@media (max-width: 1100px) { .sw-views { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .sw-side { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; } .sw-log { grid-column: 1 / -1; } .sw-keys { display: none; } }
+@media (max-width: 1100px) { .sw-views { grid-template-columns: minmax(0, 1fr); } .sw-side { display: grid; grid-template-columns: 1fr 1fr; } .sw-log { grid-column: 1 / -1; } .sw-keys { display: none; } .sw-progs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Clean view: the stage fills the window over everything else */
 body.sw-clean .sw-stage { position: fixed; inset: 0; z-index: 100; border: 0; border-radius: 0; padding: 18px 22px; gap: 14px; background: var(--bg); }
 body.sw-clean .sw-mode { font-size: 34px; padding: 8px 18px; }

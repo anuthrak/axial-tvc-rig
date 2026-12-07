@@ -327,7 +327,7 @@
     <button id="vcBtn" class="t-pick" data-test="vc"><span class="t-num">5</span><span class="t-name">Thrust vector<small>CT-5</small></span><span class="t-desc">From rest on the stop: the throttle and torque it takes to move the rocket. No scale.</span></button>
     <button id="stBtn" class="t-pick" data-test="st"><span class="t-num">6</span><span class="t-name">Stability<small>IT-3</small></span><span class="t-desc">Motor off: tip, let go, repeat. Where the CG sits on the pivot, pivot friction, and the fix.</span></button>
     <button id="rcBtn" class="t-pick" data-test="rc"><span class="t-num">7</span><span class="t-name">Recovery<small>ST-2</small></span><span class="t-desc">Motor on, controller flying: tip to 10°, let go. Recovery time and overshoot against the requirement.</span></button>
-    <button id="swBtn" class="t-pick" data-test="sw"><span class="t-num">8</span><span class="t-name">Showcase<small>Live PID</small></span><span class="t-desc">Motor on: push it around, it recovers. Switch TVC off / P / PD / PID and the throttle live. Clean view for filming.</span></button>
+    <button id="swBtn" class="t-pick" data-test="sw"><span class="t-num">8</span><span class="t-name">Showcase<small>Demo</small></span><span class="t-desc">Nozzle sweeps, throttle, both, or the live PID, switched from one panel. 3D rocket, clean view for filming.</span></button>
     <p class="t-note">The motor only runs in Throttle and Thrust vector. It stops when you close the test, leave this tab, hide the page, or press Space.</p>
   </aside>
 
@@ -358,7 +358,7 @@
             <li><b>Thrust vector</b> (CT-5) runs both: the thrust it takes to move the rocket off a rig stop.</li>
             <li><b>Stability</b> (IT-3), motor off: how the rig holds the rocket. CG vs the pivot, pivot friction, and the collar slide and nose weight that balance it.</li>
             <li><b>Recovery</b> (ST-2), motor on and the controller flying: tip it 10°, let go. Back within 2° in under 2 s with under 30 % overshoot? Gains can be changed live.</li>
-            <li><b>Showcase</b>, motor on: push it around and watch it recover; switch the loop (TVC off, P, PD, PID) and throttle live, and film it in the clean view.</li>
+            <li><b>Showcase</b>: four shows switched live from one panel: the nozzle sweeping (circle and corner to corner, motor off), the throttle alone, both together, or the live PID (push it and watch it recover); film it in the clean view.</li>
           </ol>
         </section>
   <!-- System check: every part, guided, nothing rewired (syscheck.js) -->
@@ -983,29 +983,38 @@
       <p id="swMsg" class="cal-msg" hidden></p>
       <div class="cal-body" id="swBody">
         <div class="cal-step">
-          <p class="cal-p">The controller flies the rocket with the motor running. Push it, tap it, tip it: every push is scored (time back within ±2°, overshoot). Switch the loop live to show what each part does: <b>TVC off</b> (nozzle straight, nothing steers), <b>P</b>, <b>PD</b>, <b>PID</b>. Press <b>F</b> for the clean view to film.</p>
+          <div class="cal-line"><span>Show<small>switch live</small></span></div>
+          <div class="sw-progs" id="swProgs"></div>
+          <p class="cal-p" id="swProgNote"></p>
+          <div id="swSweepBox">
+            <div class="cal-line"><span>Motion<small>full ±10° nozzle, repeats</small></span><span class="vc-seg" id="swPattern"></span></div>
+          </div>
           <ul class="th-check" id="swCheck">
             <li><label><input type="checkbox"> Calibrated and levelled (Calibrate → Level with the rocket upright)</label></li>
             <li><label><input type="checkbox"> Clamps, collar knob and the coins tight; cables slack at every tilt</label></li>
             <li><label><input type="checkbox"> Intake and outlet clear, nothing within 20 cm of the tail, fuse fitted</label></li>
             <li><label><input type="checkbox"> Eye protection on; push the rocket by the nose, never near the intake or nozzle</label></li>
           </ul>
-          <label class="cal-line sw-killok"><span>Kill switch wired<small>needed above 60 %</small></span><input type="checkbox" id="swKillOk"></label>
-          <div class="cal-line sw-thr"><span>Throttle<small>Up / Down keys · live</small></span><b><span id="swThrVal">50</span> %</b></div>
-          <span class="vc-seg sw-seg" id="swThr"></span>
-          <input type="range" id="swThrRange" min="20" max="60" step="5" aria-label="Throttle">
-          <div class="cal-line"><span>Loop<small>keys 1–5 · live</small></span></div>
-          <div class="sw-modes" id="swModes"></div>
-          <div class="sw-sliders">
-            <label><span>Kp</span><input type="range" id="swKp"><b id="swKpV"></b></label>
-            <label><span>Kd</span><input type="range" id="swKd"><b id="swKdV"></b></label>
-            <label><span>Ki</span><input type="range" id="swKi"><b id="swKiV"></b></label>
+          <div id="swThrBox">
+            <label class="cal-line sw-killok"><span>Kill switch wired<small>needed above 60 %</small></span><input type="checkbox" id="swKillOk"></label>
+            <div class="cal-line sw-thr"><span>Throttle<small>Up / Down keys · live</small></span><b><span id="swThrVal">50</span> %</b></div>
+            <span class="vc-seg sw-seg" id="swThr"></span>
+            <input type="range" id="swThrRange" min="20" max="60" step="5" aria-label="Throttle">
           </div>
-          <p class="cal-p" id="swGainNote"></p>
-          <div class="cal-acts"><button id="swGo" class="primary">Arm &amp; fly</button><button id="swStop">Stop motor</button><button id="swClean">Clean view (F)</button><button id="swCopyTuned">Sliders = tuned</button></div>
+          <div id="swPidBox">
+            <div class="cal-line"><span>Loop<small>keys 1–5 · live</small></span></div>
+            <div class="sw-modes" id="swModes"></div>
+            <div class="sw-sliders">
+              <label><span>Kp</span><input type="range" id="swKp"><b id="swKpV"></b></label>
+              <label><span>Kd</span><input type="range" id="swKd"><b id="swKdV"></b></label>
+              <label><span>Ki</span><input type="range" id="swKi"><b id="swKiV"></b></label>
+            </div>
+            <p class="cal-p" id="swGainNote"></p>
+          </div>
+          <div class="cal-acts"><button id="swGo" class="primary">Arm &amp; fly</button><button id="swStop">Stop</button><button id="swClean">Clean view (F)</button><button id="swCopyTuned">Sliders = tuned</button></div>
           <p class="cal-note" id="swNote"></p>
-          <p class="cal-p">The Nano cuts the motor past 40° of tilt (35° before v1.16.3), after 0.5 s without this page, and on Stop motor / Space / Esc. In <b>TVC off</b> a top-heavy rocket falls until that cut: keep out of its swing.</p>
-          <details class="cal-measure" open>
+          <p class="cal-p">The Nano cuts the motor past 40° of tilt (35° before v1.16.3), after 0.5 s without this page, and on Stop / Space / Esc. With the motor on and the nozzle not steering (<b>Throttle</b>, <b>TVC + throttle</b>, <b>TVC off</b>) the rocket is pushed over until a rig stop or that cut: hold it by the nose or keep out of its swing.</p>
+          <details class="cal-measure" id="swByModeBox" open>
             <summary>By loop mode</summary>
             <table class="lz-tab rc-tab">
               <thead><tr><th>Loop</th><th>Pushes</th><th>Recover<small>s, median</small></th><th>Overshoot<small>%, median</small></th><th>Pass</th></tr></thead>
@@ -1022,21 +1031,27 @@
 
       <!-- Four charts for the open test (tests.js builds them) over the full-width serial log -->
       <div class="t-viz">
-        <!-- Showcase stage (showcase.js): the rocket on both axes, the last push, hold, tilt. Clean view (F) fills the screen. -->
+        <!-- Showcase stage (showcase.js): the 3D rocket, the two cards, tilt. Clean view (F) fills the screen. -->
         <section id="swStage" class="sw-stage" aria-label="Showcase view">
           <div class="sw-top">
             <span class="sw-mode" id="swMode">PID</span>
             <span class="sw-meta"><b id="swStageThr">—</b><span id="swStageGains"></span></span>
-            <span class="sw-keys">Space stop · 1–5 loop · Up / Down throttle · F view</span>
+            <span class="sw-keys" id="swKeys">Space stop · 1–5 loop · Up / Down throttle · F view</span>
             <button id="swStageStop" class="th-kill" hidden>Stop motor</button>
             <button id="swStageExit" hidden>Exit view</button>
           </div>
           <div class="sw-views">
-            <figure class="sw-view x"><figcaption>X <b id="swTiltX">—</b>° <small>gimbal <span id="swGimX">—</span>°</small></figcaption><div id="swViewX" class="sw-svg"></div></figure>
-            <figure class="sw-view y"><figcaption>Y <b id="swTiltY">—</b>° <small>gimbal <span id="swGimY">—</span>°</small></figcaption><div id="swViewY" class="sw-svg"></div></figure>
+            <!-- The Bench's 3D rocket, borrowed while Showcase is open (rig hidden); drag to orbit, scroll to zoom -->
+            <figure class="sw-view sw-3d">
+              <div id="sw3d" class="sw-3d-host"></div>
+              <figcaption class="sw-read">
+                <span class="x">X <b id="swTiltX">—</b>° <small>nozzle <span id="swGimX">—</span>°</small></span>
+                <span class="y">Y <b id="swTiltY">—</b>° <small>nozzle <span id="swGimY">—</span>°</small></span>
+              </figcaption>
+            </figure>
             <div class="sw-side">
-              <div class="sw-card"><span>Last push</span><b id="swPushBig" class="sw-big">Push it</b><small id="swPushSub"></small></div>
-              <div class="sw-card"><span>Hold</span><b id="swHold" class="sw-big">—</b><small id="swHoldSub"></small></div>
+              <div class="sw-card"><span id="swCard1L">Last push</span><b id="swPushBig" class="sw-big">Push it</b><small id="swPushSub"></small></div>
+              <div class="sw-card"><span id="swCard2L">Hold</span><b id="swHold" class="sw-big">—</b><small id="swHoldSub"></small></div>
               <ul class="sw-log" id="swLog"></ul>
             </div>
           </div>

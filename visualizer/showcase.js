@@ -1,8 +1,14 @@
-// Tests → Showcase: the controller flying with the motor on, for filming and live demos (firmware v1.15.0+:
-// ARM / THR / PID in flight mode; v1.16.0 for the tuned defaults and the bigger integrator).
-//   arm       RUN (flight mode), FREE OFF, PID <gains of the mode>, ARM, then THR <pct> every HEARTBEAT_MS as the
-//             heartbeat. Throttle and gains change live while it flies.
-//   modes     TVC OFF (motor on, gains 0: the nozzle stays straight), P only, PD, PID (the tuned gains), Custom.
+// Tests → Showcase, for filming and live demos. Four shows, switched live from one panel:
+//   TVC motion      motor off; CAL, then SWEEP CIRCLE / SWEEP CORNERS over and over (firmware v1.7.0+): the nozzle
+//                   sweeps its full ±GMAX.
+//   Throttle        motor on, nozzle held straight: CAL, ARM, THR <pct> every HEARTBEAT_MS (v1.9.0+).
+//   TVC + throttle  both of the above at once.
+//   Live PID        the controller flies it (v1.15.0+): RUN, FREE OFF, PID <gains of the loop>, ARM, THR heartbeat.
+//                   Loops: TVC OFF (gains 0, nozzle straight), P only, PD, PID (the tuned gains), Custom.
+//   Switching show while running goes straight there, except that it never starts the motor by itself: from a
+//   motor-off show to a motor show it stops and waits for Start. Leaving or entering CAL disarms first (the Nano
+//   would cut the motor on the mode change anyway), so going to or from Live PID restarts the motor.
+// The stage shows the Bench's 3D rocket (bench.js borrowView) with the rig hidden.
 //   pushes    any lean past PUSH_START starts a push; its peak is the most it leaned; "let go" is the last moment it was
 //             still within 90 % of the peak; it has recovered once it stays within ±BAND for SETTLE_MS (recover time
 //             runs from the let-go). Overshoot = how far past upright along the push, as a share of the peak.
@@ -28,6 +34,19 @@ export const MODES = {
   custom: { name: 'Custom', short: 'CUSTOM', g: null, what: 'Your own gains from the sliders.' },
 };
 const MODE_KEYS = ['off', 'p', 'pd', 'pid', 'custom'];
+export const PROGS = {
+  tvc: { name: 'TVC motion', short: 'TVC', cal: true, motor: false, sweep: true,
+    what: 'Motor off. The nozzle sweeps its full ±10°, circle and corner to corner, over and over. The servos need the 12 V on.' },
+  thr: { name: 'Throttle', short: 'THROTTLE', cal: true, motor: true, sweep: false,
+    what: 'Motor on, nozzle held straight: the throttle alone. Nothing steers, so hold the rocket by the nose or let it rest on a stop.' },
+  both: { name: 'TVC + throttle', short: 'TVC + THR', cal: true, motor: true, sweep: true,
+    what: 'Motor on while the nozzle sweeps: the thrust swings with it. Nothing steers it back: hold the rocket by the nose.' },
+  pid: { name: 'Live PID', short: 'PID', cal: false, motor: true, sweep: false,
+    what: 'The controller flies it: push it and it comes back. Switch the loop with 1–5.' },
+};
+const PROG_KEYS = ['tvc', 'thr', 'both', 'pid'];
+const PATTERNS = { both: 'Circle + corners', circle: 'Circle', corners: 'Corners' };
+const SWEEP_GAP_MS = 250, SWEEP_DOG_MS = 6000;
 const KEY_OPT = 'tvc-showcase-options', KEY_LAST = 'tvc-showcase-last';
 const ABORT = Symbol('abort');
 
@@ -71,17 +90,20 @@ export function scorePush(p) {
   return { ...p, peak, side: sideOf(u.x, u.y), tr, os, pass: tr != null && tr <= REQ_T && os <= REQ_OS };
 }
 
-export function initShowcase({ send, link }) {
+export function initShowcase({ send, link, view }) {
   const panel = $('swPanel'), stage = $('swStage');
   let open = false, clean = false;
   let cfg = null, calOn = null, pidReply = null, flying = null;
   let armed = false, fwAct = null, lastThr = 0, lastSample = 0;
   let checks = [false, false, false, false];
   let killOk = false;                                   // kill switch box: throttle above THR_SAFE
-  let opt = { thr: 50, mode: 'pid', custom: { ...TUNED }, ...load(KEY_OPT, {}) };
+  let opt = { thr: 50, mode: 'pid', prog: 'pid', pattern: 'both', custom: { ...TUNED }, ...load(KEY_OPT, {}) };
   opt.thr = clampThr(opt.thr); if (opt.thr > THR_SAFE) opt.thr = THR_SAFE;
   if (!MODES[opt.mode]) opt.mode = 'pid';
-  let phase = 'idle';                                   // idle | arming | flying | stopped
+  if (!PROGS[opt.prog]) opt.prog = 'pid';
+  if (!PATTERNS[opt.pattern]) opt.pattern = 'both';
+  let phase = 'idle';                                   // idle | arming | flying | stopped ('flying' = any show running)
+  let sweeping = false, sweepNow = null, sweepNext = 'circle', moves = 0, sweepT = 0, sweepDog = 0;
   let note = '', noteWarn = false, copied = 0;
   let beat = 0, staleIv = 0, cancelers = [], aborted = false;
   let live = { tx: null, ty: null, gx: null, gy: null };
@@ -94,59 +116,36 @@ export function initShowcase({ send, link }) {
   const gainsOk = g => [g.kp, g.kd, g.ki].every(v => Number.isFinite(v) && v >= 0) && g.kp <= 10 && g.kd <= 3 && g.ki <= 3;
   const pidCmd = g => `PID ${+g.kp.toFixed(3)} ${+g.kd.toFixed(3)} ${+g.ki.toFixed(3)}`;
   const busy = () => phase === 'flying' || phase === 'arming';
-  const watching = () => phase === 'flying' || (open && link().demo);
+  const P = () => PROGS[opt.prog];
+  const watching = () => (phase === 'flying' && opt.prog === 'pid') || (open && link().demo);
 
-  // ---------- Stage: the two rocket views, the last push, hold, the tilt chart ----------
+  // ---------- Stage: the 3D rocket (borrowed from the Bench), the cards, the tilt chart ----------
   const X = getComputedStyle(document.documentElement).getPropertyValue('--pitch').trim();
   const Y = getComputedStyle(document.documentElement).getPropertyValue('--yaw').trim();
   const chart = new Chart($('swChart'), { title: 'Tilt', sub: '10 s · dashed: ±2° band', unit: '°', symmetric: true, minRange: 6,
     series: [{ id: 'x', label: 'X', color: X }, { id: 'y', label: 'Y', color: Y }], refs: [{ y: BAND }, { y: -BAND }], empty: 'Waiting for the Nano' });
-  function rocketSvg(id, color, axis) {
-    // 0,0 = rig pivot. Body 34 wide from 120 above to 160 below; the nozzle hangs off the tail.
-    $(id).innerHTML = `<svg viewBox="-150 -150 300 330" aria-hidden="true">
-      <path class="sw-wedge" d="M0 0 L${-170 * Math.sin(BAND * Math.PI / 180)} ${-170 * Math.cos(BAND * Math.PI / 180)} A170 170 0 0 1 ${170 * Math.sin(BAND * Math.PI / 180)} ${-170 * Math.cos(BAND * Math.PI / 180)} Z"/>
-      <line class="sw-up" x1="0" y1="-150" x2="0" y2="175"/>
-      <g class="sw-body">
-        <rect x="-17" y="-120" width="34" height="250" rx="3"/>
-        <path class="sw-nose" d="M-17 -120 L0 -148 L17 -120 Z"/>
-        <g class="sw-noz" transform="translate(0 130)">
-          <path class="sw-plume" d="M-9 18 L0 18 L9 18 L0 18 Z"/>
-          <rect x="-9" y="0" width="18" height="18" rx="2" style="fill:${color}"/>
-        </g>
-      </g>
-      <circle class="sw-pivot" r="5"/>
-      <text class="sw-ax" x="-140" y="168">${axis === 'x' ? '−X' : '−Y'}</text><text class="sw-ax" x="140" y="168" text-anchor="end">${axis === 'x' ? '+X' : '+Y'}</text>
-    </svg>`;
-    const svg = $(id).querySelector('svg');
-    return { body: svg.querySelector('.sw-body'), noz: svg.querySelector('.sw-noz'), plume: svg.querySelector('.sw-plume') };
-  }
-  const views = { x: rocketSvg('swViewX', X, 'x'), y: rocketSvg('swViewY', Y, 'y') };
-  function drawViews() {
-    const thr = armed && fwAct != null ? fwAct / 100 : 0;
-    for (const [ax, v] of Object.entries(views)) {
-      const t = live['t' + ax] ?? 0, g = live['g' + ax] ?? 0;
-      v.body.setAttribute('transform', `rotate(${t.toFixed(2)})`);
-      // Nozzle tilts the same way as the lean (the thrust pushes the tail back under the rocket); drawn ×1 (real angle)
-      v.noz.setAttribute('transform', `translate(0 130) rotate(${g.toFixed(2)} 0 0)`);
-      const L = 18 + 90 * thr;
-      v.plume.setAttribute('d', thr > 0.02 ? `M-8 18 L0 ${18 + L} L8 18 Z` : 'M0 18 Z');
-    }
-  }
   let raf = 0;
   function loop(now) {
     raf = open ? requestAnimationFrame(loop) : 0;
     if (!open) return;
-    drawViews();
     chart.draw(now);
   }
 
   // ---------- Firmware lines ----------
   function handle(line) {
     const p = line.split(',');
-    if (p[0] === 'CFG') cfg = { xd: +p[3], yd: +p[4], spg: +p[7], spgy: p.length >= 13 ? +p[12] : +p[7] };
-    else if (p[0] === 'CAL' && p[1] === 'ON') { calOn = true; if (open) send('RUN'); }
+    if (p[0] === 'CFG') cfg = { xc: +p[1], yc: +p[2], xd: +p[3], yd: +p[4], tx: +p[5], ty: +p[6], spg: +p[7], spgy: p.length >= 13 ? +p[12] : +p[7] };
+    else if (p[0] === 'CAL' && p[1] === 'ON') { calOn = true; if (open && !busy() && opt.prog === 'pid') send('RUN'); }
     else if (p[0] === 'CAL' && p[1] === 'OFF') calOn = false;
-    else if (p[0] === 'CAL' && p.length >= 5) { if (calOn !== true) { calOn = true; if (open && phase !== 'arming') send('RUN'); } }
+    else if (p[0] === 'CAL' && p.length >= 5) {
+      // Calibration telemetry: CAL,xServo,yServo,tiltX,tiltY[,rateX,rateY], the tilts before the level trim
+      if (calOn !== true) { calOn = true; if (open && !busy() && opt.prog === 'pid') send('RUN'); }
+      telemetry(+p[1], +p[2], +p[3] - (cfg?.tx || 0), +p[4] - (cfg?.ty || 0));
+      return;
+    }
+    else if (p[0] === 'SWEEP' && p[1] === 'DONE') {
+      if (sweeping && phase === 'flying') { clearTimeout(sweepDog); clearTimeout(sweepT); sweepT = setTimeout(nextSweep, SWEEP_GAP_MS); }
+    }
     else if (p[0] === 'PID' && p.length >= 4) { pidReply = { kp: +p[1], kd: +p[2], ki: +p[3] }; flying = pidReply; }
     else if (p[0] === 'THR' && p[1] === 'CUT') {
       const why = { LINK: 'the Nano stopped hearing this page (0.5 s)', TILT: 'the rocket leaned past the tilt cut (40°; 35° before firmware v1.16.3)', MODE: 'the Nano changed mode' }[p[2]] || p[2];
@@ -154,11 +153,21 @@ export function initShowcase({ send, link }) {
       if (busy()) abort(`Motor cut by the Nano: ${why}.`, true);
     } else if (p[0] === 'THR' && p.length >= 5) {
       armed = p[1] === 'ARMED'; fwAct = +p[3]; lastThr = performance.now();
-      if (!armed && phase === 'flying') abort('Stopped: the motor was disarmed.', true);
+      if (!armed && phase === 'flying' && P().motor) abort('Stopped: the motor was disarmed.', true);
     } else if (p[0] === 'ERR') {
-      if (busy()) abort(`The Nano said "${line}".` + (/unknown command|ARM needs CAL/.test(line) ? ' This needs firmware v1.15.0 or newer (firmware/nano_tvc).' : ''), true);
+      if (busy()) abort(`The Nano said "${line}".` + (/unknown command|ARM needs CAL|SWEEP/.test(line) ? ' Upload the latest firmware (firmware/nano_tvc).' : ''), true);
     }
     if (open) render();
+  }
+  // Nozzle angle from a servo position: deflection from that servo's centre (XC / YC), through its direction and ratio
+  function telemetry(xs, ys, tx, ty) {
+    const now = performance.now();
+    live = { tx, ty, gx: (xs - (cfg?.xc ?? 90)) * (cfg?.xd || 1) / (cfg?.spg || 4), gy: (ys - (cfg?.yc ?? 90)) * (cfg?.yd || 1) / (cfg?.spgy || 4) };
+    lastSample = now;
+    if (!open) return;
+    chart.push(now, { x: live.tx, y: live.ty });
+    if (watching()) sample(now);
+    renderSoon();
   }
   // Flight telemetry: roll,xServo,yServo,tiltX,tiltY[,rateX,rateY] (5 fields in Demo)
   document.addEventListener('tvc:line', ({ detail: line }) => {
@@ -166,16 +175,11 @@ export function initShowcase({ send, link }) {
     const v = line.split(',').map(Number);
     if (v.length < 5 || v.slice(0, 5).some(x => !Number.isFinite(x))) return;
     calOn = false;
-    const sx = v[1] - 90, sy = v[2] - 90, now = performance.now();
-    live = { tx: v[3], ty: v[4], gx: sx * (cfg?.xd || 1) / (cfg?.spg || 4), gy: sy * (cfg?.yd || 1) / (cfg?.spgy || 4) };
-    lastSample = now;
-    if (!open) return;
-    chart.push(now, { x: live.tx, y: live.ty });
-    if (watching()) sample(now);
-    renderSoon();
+    telemetry(v[1], v[2], v[3], v[4]);
   });
   function onLink() {
     cfg = null; calOn = null; armed = false; fwAct = null; flying = null;
+    sweeping = false; sweepNow = null; clearTimeout(sweepT); clearTimeout(sweepDog);
     if (busy()) abort('Link lost. The Nano cuts the motor by itself within 0.5 s.', true);
     if (open) render();
   }
@@ -184,7 +188,7 @@ export function initShowcase({ send, link }) {
   function sample(now) {
     const m = Math.hypot(live.tx, live.ty);
     if (session && phase === 'flying' && session.samples.length < 60000)
-      session.samples.push([Math.round(now - session.t0), +live.tx.toFixed(2), +live.ty.toFixed(2), +live.gx.toFixed(2), +live.gy.toFixed(2), fwAct ?? 0, opt.mode]);
+      session.samples.push([Math.round(now - session.t0), +live.tx.toFixed(2), +live.ty.toFixed(2), +live.gx.toFixed(2), +live.gy.toFixed(2), armed ? fwAct ?? 0 : 0, opt.mode]);
     if (!push && m > PUSH_START) {
       push = { t0: now, at: session ? (now - session.t0) / 1000 : 0, mode: opt.mode, gains: { ...(flying || gainsOf(opt.mode)) }, thr: armed ? fwAct : null, samples: [] };
     }
@@ -236,40 +240,72 @@ export function initShowcase({ send, link }) {
       await wait(20);
     }
   }
-  async function arm() {
+  // Go to a show from wherever the Nano is: tear down what the show doesn't use, then set up what it needs
+  async function enter(prog) {
+    const S = PROGS[prog];
     phase = 'arming'; setNote('', false); render();
-    if (calOn) { send('RUN'); await until(() => calOn === false, REPLY_MS, 'The Nano did not leave calibration mode.'); }
-    send('FREE OFF');
-    pidReply = null; send(pidCmd(gainsOf(opt.mode)));
-    await until(() => pidReply, REPLY_MS, 'No reply to PID. Upload firmware v1.15.0 or newer (firmware/nano_tvc).');
-    send('ARM');
-    await until(() => armed, REPLY_MS, 'No reply to ARM.');
-    if (!session) { session = { t: Date.now(), t0: performance.now(), fw: link().fw, pushes: [], samples: [] }; }
+    if (sweeping && !S.sweep) stopSweep();
+    if ((armed || beat) && (!S.motor || S.cal !== !!calOn)) stopMotor();   // CAL / RUN would cut it: stop it cleanly first
+    if (S.cal) {
+      if (calOn !== true) { send('CAL'); await until(() => calOn === true, REPLY_MS, 'The Nano did not enter calibration mode.'); }
+    } else {
+      if (calOn) { send('RUN'); await until(() => calOn === false, REPLY_MS, 'The Nano did not leave calibration mode.'); }
+      send('FREE OFF');
+      pidReply = null; send(pidCmd(gainsOf(opt.mode)));
+      await until(() => pidReply, REPLY_MS, 'No reply to PID. Upload firmware v1.15.0 or newer (firmware/nano_tvc).');
+    }
+    if (S.motor && !armed) {
+      send('ARM');
+      await until(() => armed, REPLY_MS, 'No reply to ARM.');
+      beat = setInterval(() => { if (armed) send(`THR ${opt.thr}`, true); }, HEARTBEAT_MS);
+      send(`THR ${opt.thr}`, true);
+    }
+    if (!session) session = { t: Date.now(), t0: performance.now(), fw: link().fw, pushes: [], samples: [] };
     push = null; calm.length = 0;
-    beat = setInterval(() => { if (armed) send(`THR ${opt.thr}`, true); }, HEARTBEAT_MS);
-    staleIv = setInterval(() => { if (phase === 'flying' && performance.now() - lastSample > STALE_MS) abort('Stopped: no telemetry from the Nano for 0.6 s.', true); }, 200);
-    send(`THR ${opt.thr}`, true);
-    phase = 'flying'; render();
+    if (!staleIv) staleIv = setInterval(() => { if (phase === 'flying' && performance.now() - lastSample > STALE_MS) abort('Stopped: no telemetry from the Nano for 0.6 s.', true); }, 200);
+    phase = 'flying';
+    if (S.sweep && !sweeping) startSweep();
+    render();
   }
   function start() {
     if (!ready()) return;
     aborted = false; cancelers = [];
-    arm().catch(e => { if (e !== ABORT) abort(e.message || String(e), true); });
+    enter(opt.prog).catch(e => { if (e !== ABORT) abort(e.message || String(e), true); });
+  }
+  // ---------- Nozzle motion: SWEEP CIRCLE / CORNERS back to back (each about 3 s; the Nano says SWEEP,DONE) ----------
+  function startSweep() { sweeping = true; moves = 0; sweepNext = opt.pattern === 'corners' ? 'corners' : 'circle'; nextSweep(); }
+  function nextSweep() {
+    clearTimeout(sweepT); clearTimeout(sweepDog);
+    if (!sweeping || phase !== 'flying') return;
+    const k = opt.pattern === 'both' ? sweepNext : opt.pattern;
+    sweepNext = k === 'circle' ? 'corners' : 'circle';
+    sweepNow = k; moves++;
+    send(`SWEEP ${k === 'circle' ? 'CIRCLE' : 'CORNERS'}`);
+    sweepDog = setTimeout(nextSweep, SWEEP_DOG_MS);   // no SWEEP,DONE (a lost line): go on anyway
+    render();
+  }
+  function stopSweep() {
+    clearTimeout(sweepT); clearTimeout(sweepDog);
+    if (!sweeping) return;
+    sweeping = false; sweepNow = null;
+    if (link().port) send('SWEEP OFF');
   }
   function stopMotor() {
-    clearInterval(beat); clearInterval(staleIv); beat = staleIv = 0;
-    if (link().port) { send('THR 0'); send('DISARM'); }
+    clearInterval(beat); beat = 0;
+    if (link().port && (armed || fwAct)) { send('THR 0'); send('DISARM'); }
     armed = false;
   }
   function abort(msg, warn = true) {
     if (!busy()) { if (msg) setNote(msg, warn); render(); return; }
     aborted = true;
     cancelers.forEach(c => c()); cancelers = [];
+    stopSweep();
     stopMotor();
+    clearInterval(staleIv); staleIv = 0;
     push = null;
     phase = 'stopped';
     saveLast();
-    setNote(msg || 'Motor stopped.', warn);
+    setNote(msg || 'Stopped.', warn);
     render();
   }
   function saveLast() {
@@ -285,6 +321,22 @@ export function initShowcase({ send, link }) {
     if (busy() && gainsOk(g)) send(pidCmd(g));
     render();
   }
+  function setProg(k) {
+    if (!PROGS[k] || k === opt.prog) return;
+    opt.prog = k; store(KEY_OPT, opt);
+    if (phase === 'arming') { abort(`Stopped: switched to ${PROGS[k].name} while starting. Press Start.`, false); return; }
+    if (phase !== 'flying') { setNote('', false); render(); return; }
+    // Never start the motor from a click on a show: from motor off it stops and waits for Start
+    if (PROGS[k].motor && !armed) { abort(`Switched to ${PROGS[k].name}: press ${goLabel()} to start the motor.`, false); return; }
+    aborted = false; cancelers = [];
+    enter(k).catch(e => { if (e !== ABORT) abort(e.message || String(e), true); });
+  }
+  function setPattern(k) {
+    if (!PATTERNS[k]) return;
+    opt.pattern = k; store(KEY_OPT, opt);
+    if (sweeping) sweepNext = k === 'corners' ? 'corners' : 'circle';   // takes over after the move in progress
+    render();
+  }
   function setThr(v) {
     v = clampThr(v);
     if (v > THR_SAFE && !killOk) { setNote(`Above ${THR_SAFE} %: tick "Kill switch wired" first.`, true); render(); return; }
@@ -292,18 +344,21 @@ export function initShowcase({ send, link }) {
     if (phase === 'flying' && armed) send(`THR ${opt.thr}`, true);
     render();
   }
+  const goLabel = () => (opt.prog === 'tvc' ? 'Start motion' : opt.prog === 'pid' ? 'Arm & fly' : 'Arm & run');
 
   // ---------- Open / close (tests.js closes the other tests first) ----------
   function show() {
     open = true; panel.hidden = false;
     $('swBtn').classList.add('on');
-    if (link().port) { if (calOn) send('RUN'); send('PID'); if (!cfg) send('GET'); }
+    if (link().port) { if (calOn && opt.prog === 'pid') send('RUN'); send('PID'); if (!cfg) send('GET'); }
+    view?.borrow($('sw3d'));
     if (!raf) raf = requestAnimationFrame(loop);
     render();
   }
   function hide() {
     if (busy()) abort('Stopped: the test was closed.');
     setClean(false);
+    view?.give();
     open = false; panel.hidden = true;
     $('swBtn').classList.remove('on');
   }
@@ -316,6 +371,10 @@ export function initShowcase({ send, link }) {
   $('swClose').onclick = hide;
   $('swKill').onclick = () => abort('Stopped by you.', false);
   $('swStop').onclick = () => abort('Stopped by you.', false);
+  $('swProgs').innerHTML = PROG_KEYS.map(k => `<button data-prog="${k}"><b>${PROGS[k].name}</b><small>${PROGS[k].motor ? 'motor on' : 'motor off'}</small></button>`).join('');
+  $('swProgs').querySelectorAll('[data-prog]').forEach(b => { b.onclick = () => setProg(b.dataset.prog); });
+  $('swPattern').innerHTML = Object.entries(PATTERNS).map(([k, n]) => `<button data-pat="${k}">${n}</button>`).join('');
+  $('swPattern').querySelectorAll('[data-pat]').forEach(b => { b.onclick = () => setPattern(b.dataset.pat); });
   $('swStageStop').onclick = () => abort('Stopped by you.', false);
   $('swGo').onclick = start;
   $('swClean').onclick = () => setClean(true);
@@ -326,8 +385,8 @@ export function initShowcase({ send, link }) {
     if (e.key === 'Escape') { if (busy()) abort('Stopped by you (Esc).', false); if (clean) setClean(false); else if (!busy()) hide(); return; }
     if (e.code === 'Space' && busy() && !typing) { e.preventDefault(); abort('Stopped by you (Space).', false); return; }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[1-5]$/.test(e.key)) { setMode(MODE_KEYS[+e.key - 1]); return; }
-    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.target.matches?.('input[type=range]')) { e.preventDefault(); setThr(opt.thr + (e.key === 'ArrowUp' ? 5 : -5)); return; }
+    if (/^[1-5]$/.test(e.key) && opt.prog === 'pid') { setMode(MODE_KEYS[+e.key - 1]); return; }
+    if (P().motor && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.target.matches?.('input[type=range]')) { e.preventDefault(); setThr(opt.thr + (e.key === 'ArrowUp' ? 5 : -5)); return; }
     if (e.key === 'f' || e.key === 'F') setClean(!clean);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && busy()) abort('Stopped: the page was hidden.'); });
@@ -391,7 +450,7 @@ export function initShowcase({ send, link }) {
   };
   function setText(id, t) { const el = $(id); if (el.textContent !== t) el.textContent = t; }
   function setHtml(id, h) { const el = $(id); if (el.innerHTML !== h) el.innerHTML = h; }
-  const ready = () => link().port && cfg && checks.every(Boolean) && !busy() && !fwOld(link().fw) && gainsOk(gainsOf(opt.mode));
+  const ready = () => link().port && cfg && (!P().motor || checks.every(Boolean)) && !busy() && !(opt.prog === 'pid' && (fwOld(link().fw) || !gainsOk(gainsOf(opt.mode))));
   const sg = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
   let soon = 0;
   function renderSoon() { if (!soon) soon = setTimeout(() => { soon = 0; render(); }, 100); }
@@ -401,12 +460,21 @@ export function initShowcase({ send, link }) {
     const L = link(), b = busy();
     let msg = '';
     if (!L.port) msg = L.demo ? '' : 'Connect the Arduino to fly. Demo mode shows the views and scores the simulated gusts.';
-    else if (fwOld(L.fw)) msg = `Firmware v${L.fw} can't run the motor in flight mode. Upload firmware v1.15.0 or newer (firmware/nano_tvc).`;
+    else if (opt.prog === 'pid' && fwOld(L.fw)) msg = `Firmware v${L.fw} can't run the motor in flight mode. Upload firmware v1.15.0 or newer (firmware/nano_tvc).`;
     else if (!cfg) msg = 'Waiting for the Nano. It restarts when the port opens and takes about 5 s to boot (keep the rocket still).';
     setText('swMsg', msg); $('swMsg').hidden = !msg;
 
     const md = MODES[opt.mode], g = gainsOf(opt.mode);
-    setText('swState', phase === 'arming' ? 'Arming…' : phase === 'flying' ? `Flying ${f(fwAct ?? opt.thr, 0)} %` : phase === 'stopped' ? 'Stopped' : L.demo ? 'Demo' : 'Live PID');
+    const S = P(), pid = opt.prog === 'pid';
+    setText('swState', phase === 'arming' ? 'Starting…' : phase === 'flying' ? (S.motor ? `${S.name} ${f(fwAct ?? opt.thr, 0)} %` : S.name) : phase === 'stopped' ? 'Stopped' : L.demo ? 'Demo' : S.name);
+    // Show picker and the controls each show uses
+    $('swProgs').querySelectorAll('[data-prog]').forEach(x => x.classList.toggle('on', x.dataset.prog === opt.prog));
+    $('swPattern').querySelectorAll('[data-pat]').forEach(x => x.classList.toggle('on', x.dataset.pat === opt.pattern));
+    setText('swProgNote', S.what);
+    $('swSweepBox').hidden = !S.sweep;
+    $('swThrBox').hidden = !S.motor;
+    $('swCheck').hidden = !S.motor;
+    $('swPidBox').hidden = $('swByModeBox').hidden = $('swCopyTuned').hidden = !pid;
     $('swState').className = b ? 'bad' : '';
     $('swKill').hidden = !b;
     panel.querySelectorAll('#swCheck input').forEach((c, i) => { c.checked = checks[i]; c.disabled = b; });
@@ -425,7 +493,7 @@ export function initShowcase({ send, link }) {
       (g.kp > 0 ? ` (×${sc.toFixed(2)} for ${opt.thr} % thrust: a ${(10 / (g.kp * sc)).toFixed(1)}° lean is full gimbal).` : '.') +
       (flying && b ? ` On the Nano: ${flying.kp} · ${flying.kd} · ${flying.ki}.` : ''));
     $('swGo').disabled = !ready();
-    setText('swGo', phase === 'arming' ? 'Arming…' : phase === 'flying' ? 'Flying…' : phase === 'stopped' ? 'Re-arm & fly' : 'Arm & fly');
+    setText('swGo', phase === 'arming' ? 'Starting…' : phase === 'flying' ? 'Running…' : goLabel());
     $('swStop').disabled = !b;
     setText('swNote', note);
     $('swNote').classList.toggle('cal-warn', noteWarn && !!note);
@@ -437,10 +505,11 @@ export function initShowcase({ send, link }) {
     setText('swMeta', s ? `${session ? 'This session' : 'Last session'}: ${stamp(s.t)}${s.fw ? ` · firmware v${s.fw}` : ''} · ${ps.length} push${ps.length === 1 ? '' : 'es'}` : '');
 
     // Stage
-    setText('swMode', md.short);
-    $('swMode').className = 'sw-mode' + (opt.mode === 'off' ? ' off' : '');
-    setText('swStageThr', b || armed ? `${f(fwAct ?? opt.thr, 0)} %` : `${opt.thr} % set`);
-    setText('swStageGains', `Kp ${f(g.kp, 2)} · Kd ${f(g.kd, 2)} · Ki ${f(g.ki, 2)}`);
+    setText('swMode', pid ? md.short : S.short);
+    $('swMode').className = 'sw-mode' + (pid && opt.mode === 'off' ? ' off' : '');
+    setText('swStageThr', !S.motor ? 'Motor off' : b || armed ? `${f(fwAct ?? opt.thr, 0)} %` : `${opt.thr} % set`);
+    setText('swStageGains', pid ? `Kp ${f(g.kp, 2)} · Kd ${f(g.kd, 2)} · Ki ${f(g.ki, 2)}` : S.sweep ? `${PATTERNS[opt.pattern]} · ±10°` : 'Nozzle straight');
+    setText('swKeys', pid ? 'Space stop · 1–5 loop · Up / Down throttle · F view' : S.motor ? 'Space stop · Up / Down throttle · F view · drag to orbit' : 'Space stop · F view · drag to orbit');
     const m = live.tx != null ? Math.hypot(live.tx, live.ty) : null;
     setText('swTiltX', live.tx != null ? sg(live.tx) : DASH); setText('swTiltY', live.ty != null ? sg(live.ty) : DASH);
     setText('swGimX', live.gx != null ? sg(live.gx) : DASH); setText('swGimY', live.gy != null ? sg(live.gy) : DASH);
@@ -452,6 +521,17 @@ export function initShowcase({ send, link }) {
     setText('swHold', h ? `±${f(h.rms, 2)}°` : DASH);
     setText('swHoldSub', h ? `RMS, last ${f(h.span, 0)} s of calm flight · req. ±${HOLD_REQ}°` : `RMS tilt between pushes · req. ±${HOLD_REQ}°`);
     $('swHold').className = 'sw-big' + (h ? (h.rms <= HOLD_REQ ? ' ok' : ' bad') : '');
+    setText('swCard1L', pid ? 'Last push' : 'Nozzle');
+    setText('swCard2L', pid ? 'Hold' : 'Throttle');
+    if (!pid) {   // the other shows: what the nozzle and the motor are doing
+      const running = phase === 'flying';
+      setText('swPushBig', !S.sweep ? 'Straight' : sweepNow && running ? (sweepNow === 'circle' ? 'Circle' : 'Corners') : 'Ready');
+      $('swPushBig').className = 'sw-big';
+      setText('swPushSub', S.sweep ? (running ? `${moves} move${moves === 1 ? '' : 's'} · ${PATTERNS[opt.pattern]} · full ±10°` : `${PATTERNS[opt.pattern]}, full ±10°, repeating`) : 'held at centre, nothing steers');
+      setText('swHold', S.motor ? (armed ? `${f(fwAct, 0)} %` : 'Off') : 'Off');
+      $('swHold').className = 'sw-big' + (S.motor && armed ? ' ok' : '');
+      setText('swHoldSub', S.motor ? `target ${opt.thr} % · Up / Down to change` : 'motor off in this show');
+    }
     setHtml('swLog', ps.slice(-8).reverse().map((p, i) => `<li><span>#${ps.length - i}</span><span class="sw-tag${p.mode === 'off' ? ' off' : ''}">${MODES[p.mode]?.short || p.mode}</span><span>${p.side} ${f(p.peak, 1)}°</span><b class="${p.pass ? 'ok' : 'bad'}">${p.tr == null ? 'not back' : f(p.tr, 2) + ' s'}</b><span>${f(p.os, 0)} %</span></li>`).join('') || '<li class="empty">No pushes yet</li>');
     const bm = byMode(ps);
     setHtml('swByMode', bm.map(x => `<tr><td><span class="sw-tag${x.k === 'off' ? ' off' : ''}">${MODES[x.k].short}</span></td><td>${x.n}</td><td class="${x.tr <= REQ_T ? 'ok' : 'bad'}">${x.tr > PUSH_MAX_MS / 1000 ? '> 5' : f(x.tr, 2)}</td><td class="${x.os <= REQ_OS ? 'ok' : 'bad'}">${f(x.os, 0)}</td><td>${x.pass}/${x.n}</td></tr>`).join('') || `<tr><td colspan="5">${DASH}</td></tr>`);

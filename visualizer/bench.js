@@ -46,14 +46,17 @@ export function initBench() {
   const _tClamp = new THREE.Vector3();
   function fenceTarget() {
     _tClamp.set(THREE.MathUtils.clamp(controls.target.x, -GRID_HALF, GRID_HALF),
-                THREE.MathUtils.clamp(controls.target.y, rigScene ? FLOOR_RIG : 0, PIVOT_Y * 2),
+                THREE.MathUtils.clamp(controls.target.y, rigOn() ? FLOOR_RIG : solo ? -GRID_HALF : 0, PIVOT_Y * 2),
                 THREE.MathUtils.clamp(controls.target.z, -GRID_HALF, GRID_HALF)).sub(controls.target);
     if (_tClamp.lengthSq()) { controls.target.add(_tClamp); camera.position.add(_tClamp); }
   }
   // The desk-rig scene also shows the table, so it frames lower and further out
-  const viewScale = () => (rigScene ? 1.75 : 1);
+  // Showcase borrows this view (borrowView): then it shows only the rocket, framed closer, whatever the Desk rig button says
+  let solo = false;
+  const rigOn = () => rigScene && !solo;
+  const viewScale = () => (rigOn() ? 1.75 : 1);
   function resetView() {
-    if (rigScene) controls.target.set(0, PIVOT_Y - 0.7, -0.9);
+    if (rigOn()) controls.target.set(0, PIVOT_Y - 0.7, -0.9);
     else controls.target.set(0, PIVOT_Y + 0.25, 0);   // middle of the rocket: more of it is above the CG
     setZoomLimits();
     camera.position.copy(controls.target).addScaledVector(VIEW_DIR, fitDistance() * viewScale());
@@ -299,17 +302,21 @@ export function initBench() {
   const tableParts = rigFixed.children.slice(nProcFixed);
   let detail = false;            // the CAD model (models/sldp45.glb) has loaded
   const rigOnly = [];             // with the CAD model: arm, base, table, clamps (the rings also show in the plain view)
+  const rigOnRocketCad = [];      // with the CAD model: the collar, pivot tabs and their screws (they move with the rocket)
   function applyScene() {
-    plainRig.visible = !rigScene && !detail;
-    rigOnRocket.visible = rigScene && !detail;
-    middle.visible = rigFixed.visible = rigScene || detail;
-    tableParts.forEach(o => { o.visible = rigScene; });   // table + clamps
-    workshop.group.visible = rigScene;
-    rigOnly.forEach(o => { o.visible = rigScene; });
-    const fy = rigScene ? FLOOR_RIG : 0;
+    const rs = rigOn();
+    plainRig.visible = !rs && !detail && !solo;
+    rigOnRocket.visible = rs && !detail;
+    middle.visible = rigFixed.visible = (rs || detail) && !solo;
+    rigOnRocketCad.forEach(o => { o.visible = !solo; });
+    tableParts.forEach(o => { o.visible = rs; });   // table + clamps
+    workshop.group.visible = rs;
+    rigOnly.forEach(o => { o.visible = rs; });
+    const fy = rs ? FLOOR_RIG : 0;
     grid.position.y = fy; floor.position.y = fy;
-    grid.visible = floor.visible = !rigScene;   // the workshop has its own concrete floor
-    sun.intensity = rigScene ? 0.55 : 1.4;       // softer shadows indoors; the workshop's ceiling panels light the room
+    grid.visible = floor.visible = !rs && !solo;   // the workshop has its own concrete floor
+    axes.visible = !solo;
+    sun.intensity = rs ? 0.55 : 1.4;       // softer shadows indoors; the workshop's ceiling panels light the room
     $('sceneBtn')?.classList.toggle('on', rigScene);
     $('sceneBtn')?.setAttribute('aria-pressed', String(rigScene));
     resetView();
@@ -375,7 +382,12 @@ export function initBench() {
       else if (grp === 'tube') { mesh.position.y = -GIMBAL * MM; tvc.add(mesh); }
       else if (grp === 'middle') { mesh.position.y = -CG * MM; middle.add(mesh); }
       else if (grp === 'fixed') { mesh.position.y = -CG * MM; rigFixed.add(mesh); if (/^(5 Arm|6 Base)/.test(name)) rigOnly.push(mesh); }
-      else airframe.add(mesh);
+      else {
+        airframe.add(mesh);
+        // Rig hardware that rides on the rocket: collar halves, pivot tabs, their screws and nuts (z 212–218, outside the body)
+        // (GLTFLoader may turn the spaces into underscores and drop the slash)
+        if (/^(1[ _]Collar|2[ _]Pivot[ _]tab|M3x10[ _]collar|M3x8[ _]tab|Head\/?nut[ _][3-8]$)/.test(name)) rigOnRocketCad.push(mesh);
+      }
     }
     rocketMeshes.length = 0;
     airframe.traverse(o => { if (o.isMesh && !(o.material instanceof THREE.ShaderMaterial) && o.parent !== forceArrow) rocketMeshes.push(o); });
@@ -450,8 +462,9 @@ export function initBench() {
   }
 
   let firstFit = true;
+  let host = view;               // where the canvas is: the Bench view, or the Showcase stage while it borrows it
   function resize() {
-    const w = Math.max(1, view.clientWidth), h = Math.max(1, view.clientHeight);
+    const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h, false); // false = CSS controls display size, we only set the buffer
     camera.aspect = w / h;
@@ -463,7 +476,25 @@ export function initBench() {
     camera.position.copy(controls.target).addScaledVector(dir, fitDistance() * viewScale());
     controls.update();
   }
-  new ResizeObserver(resize).observe(view);
+  const ro = new ResizeObserver(resize); ro.observe(view);
+  // Tests → Showcase borrows the canvas: only the rocket (no rig, table, floor or axes), framed on it. returnView puts it
+  // back in the Bench view with the camera where it was.
+  let savedCam = null;
+  function borrowView(el) {
+    if (solo && host === el) return;
+    if (!solo) savedCam = { pos: camera.position.clone(), target: controls.target.clone() };
+    if (host !== view) ro.unobserve(host);
+    host = el; solo = true;
+    el.prepend(renderer.domElement); ro.observe(el);
+    resize(); applyScene();
+  }
+  function returnView() {
+    if (!solo) return;
+    ro.unobserve(host); host = view; solo = false;
+    view.prepend(renderer.domElement);
+    resize(); applyScene();
+    if (savedCam) { camera.position.copy(savedCam.pos); controls.target.copy(savedCam.target); controls.update(); }
+  }
   window.addEventListener('resize', resize);
   resize();
 
@@ -472,7 +503,7 @@ export function initBench() {
   const target = { roll: 0, pitch: 0, yaw: 0, tiltX: 0, tiltY: 0 };
   const shown  = { roll: 0, pitch: 0, yaw: 0, tiltX: 0, tiltY: 0 };
   const zero   = { roll: 0, pitch: 0, yaw: 0, tiltX: 0, tiltY: 0 };
-  const NO_CFG = { xd: 1, yd: 1, tx: 0, ty: 0, spg: 4, spgy: 4 };
+  const NO_CFG = { xc: 90, yc: 90, xd: 1, yd: 1, tx: 0, ty: 0, spg: 4, spgy: 4 };
   let rig = { ...NO_CFG };   // from the Nano's CFG line: servo direction, level trims, servo degrees per gimbal degree
   const history = []; // {t, tiltX, tiltY}
   const peak   = { pitch: 0, yaw: 0 }; // largest-magnitude value since connect / zero
@@ -506,7 +537,7 @@ export function initBench() {
       logLine(line, cal ? undefined : 'msg');
       if (line.startsWith('CFG,')) {
         const p = line.split(',').map(Number);
-        rig = { xd: p[3], yd: p[4], tx: p[5], ty: p[6], spg: p[7], spgy: p.length >= 13 ? p[12] : p[7] };   // spg = X servo; Y separate from v1.11.0
+        rig = { xc: p[1], yc: p[2], xd: p[3], yd: p[4], tx: p[5], ty: p[6], spg: p[7], spgy: p.length >= 13 ? p[12] : p[7] };   // spg = X servo; Y separate from v1.11.0
       }
       calib.handle(line);
       laser.handle(line);
@@ -532,7 +563,7 @@ export function initBench() {
   function applySample(roll, pitch, yaw, tiltX, tiltY) {
     raw.pitch = pitch; raw.yaw = yaw;
     if (servoMode.checked) {
-      pitch -= 90; yaw -= 90;
+      pitch -= rig.xc; yaw -= rig.yc;   // deflection from the servo centres (XC / YC), not from 90
       // Older firmware doesn't send the tilt: the rocket stays upright and only the motor tube moves
       target.tiltX = Number.isFinite(tiltX) ? tiltX - zero.tiltX : 0;
       target.tiltY = Number.isFinite(tiltY) ? tiltY - zero.tiltY : 0;
@@ -615,7 +646,7 @@ export function initBench() {
   const vector = initVector({ send, link: linkInfo });
   const stability = initStability({ send, link: linkInfo });
   const recovery = initRecovery({ send, link: linkInfo });
-  const showcase = initShowcase({ send, link: linkInfo });
+  const showcase = initShowcase({ send, link: linkInfo, view: { borrow: borrowView, give: returnView } });
   const syscheck = initSysCheck({ send, link: linkInfo });   // listens to 'tvc:line' itself
   // The tests all use the Nano's CAL mode; tests.js makes sure only one is open at a time
   const hex4 = n => n.toString(16).toUpperCase().padStart(4, '0');
@@ -850,7 +881,7 @@ export function initBench() {
     fenceTarget();
     // One warm-up frame (uploads textures to the GPU), then skip drawing while the loading screen covers everything
     const covered = warmed && window.tvcCovered?.();
-    if (!covered && view.clientWidth > 1 && view.clientHeight > 1) { (outlineOn ? outlineFx : renderer).render(scene, camera); warmed = true; }
+    if (!covered && host.clientWidth > 1 && host.clientHeight > 1) { (outlineOn ? outlineFx : renderer).render(scene, camera); warmed = true; }
 
     if (now - lastUi > 80) {
       lastUi = now;
