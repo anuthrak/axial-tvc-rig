@@ -14,7 +14,18 @@ than 60 %).
 EDF intake. The fan pulls air in sideways through them, which pushes the tail toward +X / +Y and tips the rocket
 toward −X / −Y.
 
-**How we proved it:** an A/B/A test on the CT-5 thrust-vector page (rocket resting on a stop, gimbal at 8°,
+**What the airflow simulation shows:** we modelled the TVC bay (lower body, K-9 mount, servos, EDF) in a Fusion 360
+airflow study, with the fan moving 36 CFM (about 60 % throttle). Air reaches the fan through the intake vents as
+intended, but it also comes in sideways through the servo openings low on the body, right next to the motor tube's
+mouth, and only on one side.
+
+| Flow lines | Section through X (−X on the left) | Section through Y (−Y on the left) |
+|---|---|---|
+| ![CFD flow lines around the TVC bay](images/cfd/cfd-flow-lines.jpg) | ![CFD velocity slice through the X axis](images/cfd/cfd-xz-slice.jpg) | ![CFD velocity slice through the Y axis](images/cfd/cfd-yz-slice.jpg) |
+
+Slice colours are capped at 5 m/s so the slow intake flow shows up. The peak speed, in the exhaust, was 35.7 m/s (a hand estimate gave ~34 m/s).
+
+**How we proved it on the rig:** an A/B/A test on the CT-5 thrust-vector page (rocket resting on a stop, gimbal at 8°,
 throttle ramped until it lifts off):
 
 | −X cutout | Throttle to lift off | Torque needed |
