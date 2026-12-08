@@ -49,6 +49,22 @@ More detail in the [design notes](docs/design-notes.md).
 
 ![Visualizer, Bench view](docs/images/visualizer-bench.jpg)
 
+## Drawings
+
+ANSI B engineering drawings for every part of the rocket and the rig (third-angle projection, mm). Click a sheet to
+open the full PDF; first sheets shown. House standard: [docs/drawing-standard.md](docs/drawing-standard.md).
+
+<table>
+<tr><td width="50%" valign="top"><a href="releases/batch-004_2026-12-07/SLDP-GA-004_rocket-ga/SLDP-GA-004_rocket_ga.pdf"><img src="docs/images/drawings/SLDP-GA-004_rocket_ga.jpg" alt="SLDP-GA-004 Rocket general assembly, sheet 1" width="400"></a><br><b>SLDP-GA-004 Rocket general assembly</b> · 4 sheets · <a href="releases/batch-004_2026-12-07/SLDP-GA-004_rocket-ga/SLDP-GA-004_rocket_ga.pdf">PDF</a></td><td width="50%" valign="top"><a href="releases/batch-004_2026-12-07/SLDP-ST-008_rocket-body/SLDP-ST-008_rocket_body.pdf"><img src="docs/images/drawings/SLDP-ST-008_rocket_body.jpg" alt="SLDP-ST-008 Rocket body, sheet 1" width="400"></a><br><b>SLDP-ST-008 Rocket body</b> · 6 sheets · <a href="releases/batch-004_2026-12-07/SLDP-ST-008_rocket-body/SLDP-ST-008_rocket_body.pdf">PDF</a></td></tr>
+<tr><td width="50%" valign="top"><a href="releases/batch-004_2026-12-07/SLDP-TVC-002_tvc-mount/SLDP-TVC-002_tvc-mount-ga.pdf"><img src="docs/images/drawings/SLDP-TVC-002_tvc-mount-ga.jpg" alt="SLDP-TVC-002 TVC mount assembly, sheet 1" width="400"></a><br><b>SLDP-TVC-002 TVC mount assembly</b> · 3 sheets · <a href="releases/batch-004_2026-12-07/SLDP-TVC-002_tvc-mount/SLDP-TVC-002_tvc-mount-ga.pdf">PDF</a></td><td width="50%" valign="top"><a href="releases/batch-004_2026-12-07/SLDP-AV-001_avionic-sled/SLDP-AV-001_avionics_sled.pdf"><img src="docs/images/drawings/SLDP-AV-001_avionics_sled.jpg" alt="SLDP-AV-001 Avionics sled, sheet 1" width="400"></a><br><b>SLDP-AV-001 Avionics sled</b> · 1 sheet · <a href="releases/batch-004_2026-12-07/SLDP-AV-001_avionic-sled/SLDP-AV-001_avionics_sled.pdf">PDF</a></td></tr>
+<tr><td width="50%" valign="top"><a href="releases/batch-004_2026-12-07/SLDP-GS-001_desk-rig/SLDP-GS-001_desk_rig.pdf"><img src="docs/images/drawings/SLDP-GS-001_desk_rig.jpg" alt="SLDP-GS-001 Desk rig, Rev C, sheet 1" width="400"></a><br><b>SLDP-GS-001 Desk rig, Rev C</b> · 3 sheets · <a href="releases/batch-004_2026-12-07/SLDP-GS-001_desk-rig/SLDP-GS-001_desk_rig.pdf">PDF</a></td><td width="50%" valign="top"><a href="releases/batch-004_2026-12-07/SLDP-GS-004_cable-tower/SLDP-GS-004_cable-tower.pdf"><img src="docs/images/drawings/SLDP-GS-004_cable-tower.jpg" alt="SLDP-GS-004 Cable tower, Rev B, sheet 1" width="400"></a><br><b>SLDP-GS-004 Cable tower, Rev B</b> · 4 sheets · <a href="releases/batch-004_2026-12-07/SLDP-GS-004_cable-tower/SLDP-GS-004_cable-tower.pdf">PDF</a></td></tr>
+<tr><td width="50%" valign="top"><a href="releases/batch-004_2026-12-07/SLDP-GS-003_launch-mount/SLDP-GS-003_launch_mount.pdf"><img src="docs/images/drawings/SLDP-GS-003_launch_mount.jpg" alt="SLDP-GS-003 Launch mount, Rev C, sheet 1" width="400"></a><br><b>SLDP-GS-003 Launch mount, Rev C</b> · 3 sheets · <a href="releases/batch-004_2026-12-07/SLDP-GS-003_launch-mount/SLDP-GS-003_launch_mount.pdf">PDF</a></td><td></td></tr>
+</table>
+
+Also in the release: a [cover sheet](releases/batch-004_2026-12-07/SLDP-GA-000_cover/SLDP-GA-000_cover.pdf) for the set, and models, print files
+and renders (no drawing) for the arm support (GS-005) and cable anchor (GS-006). Every drawing sits next to its
+STEP and STL files.
+
 ## Build your own
 
 ### 1. Parts
