@@ -2,7 +2,11 @@
 
 A 3D-printed rocket that steers itself upright by tilting its fan's thrust, on a desk rig you can push it around on.
 
+[![Design sheet: exploded view of the rocket](docs/images/design-sheet.jpg)](docs/drawings/SLDP-GA-005_rocket_exploded.pdf)
+
 ![The rig in CAD and as built](docs/images/cad-and-prototype.jpg)
+
+*From the design sheet ([PDF](docs/drawings/SLDP-GA-005_rocket_exploded.pdf)) to CAD (left) to the built prototype (right).*
 
 A 632 mm rocket with a 30 mm electric ducted fan (EDF) in a two-axis gimbal. An Arduino Nano reads an MPU-6050 IMU
 and runs a PID loop 100 times a second, tilting the fan with two servos to keep the rocket upright: the same thrust
@@ -61,7 +65,7 @@ open the full PDF; first sheets shown. House standard: [docs/drawing-standard.md
 <tr><td width="50%" valign="top"><a href="releases/batch-004_2026-12-07/SLDP-GS-003_launch-mount/SLDP-GS-003_launch_mount.pdf"><img src="docs/images/drawings/SLDP-GS-003_launch_mount.jpg" alt="SLDP-GS-003 Launch mount, Rev C, sheet 1" width="400"></a><br><b>SLDP-GS-003 Launch mount, Rev C</b> · 3 sheets · <a href="releases/batch-004_2026-12-07/SLDP-GS-003_launch-mount/SLDP-GS-003_launch_mount.pdf">PDF</a></td><td></td></tr>
 </table>
 
-Also in the release: a [cover sheet](releases/batch-004_2026-12-07/SLDP-GA-000_cover/SLDP-GA-000_cover.pdf) for the set, and models, print files
+The exploded design sheet at the top of this page is [SLDP-GA-005](docs/drawings/SLDP-GA-005_rocket_exploded.pdf). Also in the release: a [cover sheet](releases/batch-004_2026-12-07/SLDP-GA-000_cover/SLDP-GA-000_cover.pdf) for the set, and models, print files
 and renders (no drawing) for the arm support (GS-005) and cable anchor (GS-006). Every drawing sits next to its
 STEP and STL files.
 
