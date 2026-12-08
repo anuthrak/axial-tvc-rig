@@ -6,7 +6,7 @@
 
 // TVC gimbal controller for the SLDP 45 desk-rig rocket.
 //   IMU -> complementary filter -> PID per axis -> gimbal command (clamped to ±GMAX, slew-limited
-//   to GRATE) -> servo pulse via the linkage ratio. Gains from docs/PROJECT_SUMMARY.md §7.
+//   to GRATE) -> servo pulse via the linkage ratio. Gains from docs/design-notes.md (Control).
 // Hardware: Arduino Nano + MPU6050 on the avionic sled (SLDP-AV-001) + 2 MG90S servos + the EDF's ESC on D3.
 // The motor runs in the throttle / thrust-vector tests (calibration mode, the page steers the gimbal) and, from
 // v1.15.0, in flight mode (the PID steers the gimbal; the gains scale with the real throttle). Unarmed, flight mode
@@ -117,7 +117,7 @@ Servo xServo;
 Servo yServo;
 Servo esc;                                // the ESC takes a servo pulse: ESC_MIN_US = stop
 
-// ---------- Controller (docs/PROJECT_SUMMARY.md §7) ----------
+// ---------- Controller (docs/design-notes.md, Control) ----------
 // Gimbal degrees per degree of tilt (and per °/s, and per °·s), tuned at THRUST_REF_G and scaled by
 // THRUST_REF_G / current thrust so the loop behaves the same at any throttle. Starting values: tune on the rig.
 const float KP_G  = 2.5;

@@ -1,5 +1,5 @@
 // Tests → Recovery: ST-2, the controller flying with the motor on (firmware v1.15.0: ARM / THR / PID in flight mode).
-// "Tip it to 10°, let go: is it back within ±2° in under 2 s, with under 30 % overshoot?" (PROJECT_SUMMARY §11)
+// "Tip it to 10°, let go: is it back within ±2° in under 2 s, with under 30 % overshoot?" (docs/design-notes.md)
 //   arm       RUN (flight mode), FREE OFF, PID <kp kd ki>, ARM, then THR <pct> every HEARTBEAT_MS as the heartbeat.
 //             The Nano's PID steers the gimbal; its gains scale with the real throttle (THRUST_REF_G / thrust).
 //   hold      the person tips the rocket past HOLD_MIN and holds it still (within HOLD_BAND for HOLD_MS).

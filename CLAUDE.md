@@ -1,15 +1,19 @@
-# SLDP 45 — Rocket TVC desk rig (EG1004)
+# Axial TVC Rig (EG1004 SLDP 45, complete)
 
-Whole-project repo (GitHub `anuthrak/eg-rocket-tvc`, public; Vercel deploys `visualizer/` from `main`).
+Whole-project repo (GitHub `anuthrak/axial-tvc-rig`, formerly `eg-rocket-tvc`; public, open source: MIT code,
+CERN-OHL-P hardware; Vercel deploys `visualizer/` from `main`). The README is written for outsiders who want to build it.
 Open VS Code and Claude at this folder.
 
 ## Source of truth
 | Topic | File |
 |---|---|
-| Design, numbers, roles, schedule, requirements | `docs/PROJECT_SUMMARY.md` |
+| Design, numbers, axes, control, wiring, requirements | `docs/design-notes.md` |
+| What went wrong and why (from the rig log) | `docs/lessons-learned.md` |
+| Firmware commands and test pages | `docs/firmware-and-tests.md` |
+| Old team working summary (roles, schedule, full rig log) | `archive/PROJECT_SUMMARY.md` (local only) |
 | Parts and spend | `docs/bom.md` |
 | How drawings are made and named | `docs/drawing-standard.md` |
-| Released drawings, print STLs, STEP | `releases/batch-001_2026-10-30/` (never edit; a new batch gets a new folder) |
+| Released drawings, print STLs, STEP | `releases/batch-004_2026-12-07/` = final set (never edit a batch; a new batch gets a new folder) |
 | CAD models + drawing generators | `cad/` (shared code in `cad/lib/`, vendor K-9 files in `cad/vendor/`) |
 | Firmware | `firmware/nano_tvc/nano_tvc.ino` (`FW_VERSION`) |
 | Visualizer | `visualizer/` (`VERSION` in `main.js`) |

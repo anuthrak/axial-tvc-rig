@@ -8,7 +8,7 @@ const KP = 2.5, KD = 0.55, KI = 0.3;
 const I_MAX = 2 * DEG;                           // the integrator can add at most ±2° of gimbal
 const THRUST_MAX_G = 220, THRUST_REF_G = 150;
 
-// docs/PROJECT_SUMMARY.md §5: 220 g of thrust on a 183 mm lever arm, I_cg 0.017 kg·m².
+// docs/design-notes.md (Key numbers): 220 g of thrust on a 183 mm lever arm, I_cg 0.017 kg·m².
 // Angular acceleration at full thrust, per radian of sin(gimbal): 185 °/s² at 8°.
 export const AUTHORITY = 0.220 * 9.81 * 0.183 / 0.017;
 

@@ -2,7 +2,7 @@
 
 Checks that the gimbal goes where the flight code tells it to. A laser on the motor tube marks each
 commanded angle on a wall, and the marks are compared with the commands. This covers the servo/linkage
-calibration test (CT-1 in `docs/PROJECT_SUMMARY.md` §11). **No motor/EDF connected. Only the gimbal moves.**
+calibration test (CT-1 in [docs/design-notes.md](../../docs/design-notes.md#requirements-and-tests)). **No motor/EDF connected. Only the gimbal moves.**
 
 There are two ways to run it. Both give the same 18 points, the same pass criteria and the same CSV.
 

@@ -1,6 +1,6 @@
 # Bill of materials
 
-Budget cap $100 (EG1004). 3D printing is provided free by NYU, so printed parts and filament cost nothing.
+The project had a $100 cap. 3D printing was free for us, so printed parts and filament aren't counted.
 
 ## Purchased ($93.39)
 | Item | Qty | Price | Notes |
@@ -18,6 +18,10 @@ Arduino Nano, MPU-6050 (GY-521), 2× MG90S servos, half-size breadboard + jumper
 M3 button-head screws (2× 6 mm, 4× 8 mm, 4× 12 mm) + 4× M3 nylon-insert lock nuts, CA glue, 5-minute epoxy,
 hot glue, zip ties, electrical tape.
 
-## Printed (PLA, free)
-Batch 001 print list and settings: [releases/batch-001_2026-10-30/README.txt](../releases/batch-001_2026-10-30/README.txt).
-About 520 g of parts.
+## Printed (PLA)
+Every part, with print notes, is in the final release: [releases/batch-004_2026-12-07](../releases/batch-004_2026-12-07).
+About 520 g for the rocket, plus the rig, cable tower and accessories.
+
+## Added during testing
+Coin ballast (the largest coins, in the nose cap pocket and on the body) to put the CG on the rig pivot, and small
+bearings for the rig pivots. See [lessons-learned.md](lessons-learned.md).

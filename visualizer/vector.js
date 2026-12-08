@@ -39,7 +39,7 @@ export function leverNow() {
   return Number.isFinite(pv) ? { mm: pv - GIMBAL_MM, pivot: pv } : { mm: LEVER_MM, pivot: null };
 }
 const leverOf = run => run?.lever ?? LEVER_MM;
-const MASS_G = 598;            // PROJECT_SUMMARY §5 estimate
+const MASS_G = 598;            // design estimate without ballast (docs/design-notes.md)
 const SPEC_G = 220;            // QX 30 mm EDF at full throttle
 const KEY_CUR = 'tvc-breakaway-current', KEY_HIST = 'tvc-breakaway-history', KEY_OPT = 'tvc-breakaway-options', HIST_MAX = 20;
 const KEY_THRUST = 'tvc-thrust-current';   // throttle.js step test (scale readings)
