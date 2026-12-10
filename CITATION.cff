@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use or build on this design, please cite it as below."
+title: "Axial TVC Rig: an open-source thrust vector control model rocket and desk test rig"
+type: software
+authors:
+  - name: "Axial Dynamics (EG1004 SLDP 45, NYU Tandon)"
+abstract: >-
+  A 632 mm 3D-printed model rocket with a 30 mm electric ducted fan in a two-axis gimbal, held at its
+  centre of mass by a desk rig. An Arduino Nano reads an MPU-6050 IMU and runs a 100 Hz PID loop that
+  tilts the thrust up to ±8° to keep the rocket upright (thrust vector control). Includes firmware,
+  a three.js web visualizer with hardware-in-the-loop Mars landing simulation, CAD, STL/STEP files and
+  ANSI B drawings. Parts cost $93.39.
+repository-code: "https://github.com/anuthrak/axial-tvc-rig"
+url: "https://axial-tvc-rig.vercel.app/"
+license: MIT
+version: 4.0.0
+date-released: 2026-12-10
+keywords:
+  - thrust vector control
+  - TVC
+  - model rocket
+  - rocket gimbal
+  - Arduino
+  - MPU-6050
+  - PID control
+  - electric ducted fan
+  - 3D printing
+  - hardware in the loop
+  - open-source hardware

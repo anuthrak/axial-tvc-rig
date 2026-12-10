@@ -1,6 +1,7 @@
 # Axial TVC Rig
 
-A 3D-printed rocket that steers itself upright by tilting its fan's thrust, on a desk rig you can push it around on.
+An open-source thrust vector control (TVC) model rocket: 3D-printed, it steers itself upright by tilting its fan's
+thrust, on a desk rig you can push it around on.
 
 [![Design sheet: exploded view of the rocket](docs/images/design-sheet.jpg)](docs/drawings/SLDP-GA-005_rocket_exploded.pdf)
 

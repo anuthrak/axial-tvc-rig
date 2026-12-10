@@ -3,26 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rocket TVC · Mars Landing with Real Thrust Vector Control</title>
-<meta name="description" content="Fly a Starship-style Mars landing in your browser, steered by a real 3D-printed rocket on a desk rig: Arduino Nano, MPU-6050 and two gimbal servos, under $100.">
+<title>Axial TVC Rig · Open-Source Thrust Vector Control Model Rocket</title>
+<meta name="description" content="Open-source thrust vector control (TVC) model rocket on a desk rig: 3D-printed, Arduino Nano + MPU-6050 PID gimbal, $93 in parts. Live 3D visualizer and Mars landing sim.">
 <link rel="canonical" href="https://axial-tvc-rig.vercel.app/">
-<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="theme-color" content="#000000">
-<meta name="keywords" content="thrust vector control, TVC rocket, Arduino rocket gimbal, MPU-6050, hardware in the loop, Starship Mars landing simulation, Web Serial, EG1004">
+<meta name="keywords" content="thrust vector control, TVC, TVC rocket, TVC model rocket, thrust vector control model, model rocket gimbal, DIY thrust vector control, Arduino TVC, Arduino rocket gimbal, MPU-6050, PID rocket control, electric ducted fan, EDF rocket, 3D printed rocket, rocket test stand, gimbal test rig, hardware in the loop, rocket landing simulation, Mars landing, Web Serial, open-source hardware, Axial TVC Rig, EG1004">
+<meta name="author" content="Axial Dynamics">
+<meta name="application-name" content="Axial TVC Rig">
+<link rel="alternate" type="text/plain" title="LLM summary" href="/llms.txt">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="EG Rocket TVC">
+<meta property="og:site_name" content="Axial TVC Rig">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Rocket TVC · Mars Landing">
-<meta property="og:description" content="Land a Starship on Mars, steered by a real thrust-vector-controlled rocket on a desk rig.">
+<meta property="og:title" content="Axial TVC Rig · Open-Source Thrust Vector Control Model Rocket">
+<meta property="og:description" content="A 3D-printed thrust vector control (TVC) model rocket that steers itself upright. Watch it live, or fly a Mars landing with it.">
 <meta property="og:url" content="https://axial-tvc-rig.vercel.app/">
 <meta property="og:image" content="https://axial-tvc-rig.vercel.app/public/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Rocket TVC: Starship over the curve of Mars at sunrise; deorbit, entry, belly flop, flip, TVC landing">
+<meta property="og:image:alt" content="Axial TVC Rig: a Starship over the curve of Mars at sunrise, steered by a real thrust vector control rocket">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Rocket TVC · Mars Landing">
-<meta name="twitter:description" content="Land a Starship on Mars, steered by a real thrust-vector-controlled rocket on a desk rig.">
+<meta name="twitter:title" content="Axial TVC Rig · Open-Source Thrust Vector Control Model Rocket">
+<meta name="twitter:description" content="A 3D-printed thrust vector control (TVC) model rocket that steers itself upright. Watch it live, or fly a Mars landing with it.">
 <meta name="twitter:image" content="https://axial-tvc-rig.vercel.app/public/og.jpg">
+<meta name="twitter:image:alt" content="Axial TVC Rig: a Starship over the curve of Mars at sunrise, steered by a real thrust vector control rocket">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -31,15 +35,34 @@
    "@type": "WebSite",
    "@id": "https://axial-tvc-rig.vercel.app/#website",
    "url": "https://axial-tvc-rig.vercel.app/",
-   "name": "EG Rocket TVC",
-   "inLanguage": "en"
+   "name": "Axial TVC Rig",
+   "alternateName": [
+    "Rocket TVC",
+    "EG Rocket TVC",
+    "Axial TVC"
+   ],
+   "description": "Open-source thrust vector control (TVC) model rocket on a desk rig: 3D-printed, Arduino Nano + MPU-6050 PID gimbal, $93 in parts. Live 3D visualizer and Mars landing sim.",
+   "inLanguage": "en",
+   "publisher": {
+    "@id": "https://axial-tvc-rig.vercel.app/#org"
+   }
+  },
+  {
+   "@type": "Organization",
+   "@id": "https://axial-tvc-rig.vercel.app/#org",
+   "name": "Axial Dynamics",
+   "description": "Student team, EG1004 Semester-Long Design Project, NYU Tandon School of Engineering (Fall 2026)",
+   "url": "https://axial-tvc-rig.vercel.app/",
+   "sameAs": [
+    "https://github.com/anuthrak/axial-tvc-rig"
+   ]
   },
   {
    "@type": "WebApplication",
    "@id": "https://axial-tvc-rig.vercel.app/#app",
    "url": "https://axial-tvc-rig.vercel.app/",
-   "name": "Rocket TVC · Mars Landing",
-   "description": "Fly a Starship-style Mars landing in your browser, steered by a real 3D-printed rocket on a desk rig: Arduino Nano, MPU-6050 and two gimbal servos, under $100.",
+   "name": "Axial TVC Rig visualizer",
+   "description": "Open-source thrust vector control (TVC) model rocket on a desk rig: 3D-printed, Arduino Nano + MPU-6050 PID gimbal, $93 in parts. Live 3D visualizer and Mars landing sim.",
    "image": "https://axial-tvc-rig.vercel.app/public/og.jpg",
    "applicationCategory": "EducationalApplication",
    "applicationSubCategory": "Simulation",
@@ -52,11 +75,11 @@
     "priceCurrency": "USD"
    },
    "featureList": [
+    "Live 3D view of the real rocket: tilt, nozzle angle, throttle and PID response over Web Serial",
+    "Bench, calibration and test pages for the gimbal, recovery and laser accuracy tests",
     "3D Mars descent: deorbit burn, plasma entry, belly flop, flip and TVC landing burn",
-    "Hardware in the loop: a real TVC rocket on a desk rig steers the landing over Web Serial",
-    "Simulated controller mode with gusts, no hardware needed",
-    "Live bench view and calibration of the rig",
-    "Webcast-style HUD with an attitude sphere of the real rocket"
+    "Hardware in the loop: the real rocket on its desk rig steers the landing burn",
+    "Demo mode with a simulated controller and gusts, no hardware needed"
    ],
    "about": [
     {
@@ -65,28 +88,122 @@
     },
     {
      "@type": "Thing",
-     "name": "Hardware-in-the-loop simulation"
-    },
-    {
-     "@type": "Thing",
-     "name": "Mars landing"
+     "name": "Model rocketry"
     },
     {
      "@type": "Thing",
      "name": "Rocket attitude control"
+    },
+    {
+     "@type": "Thing",
+     "name": "PID controller"
+    },
+    {
+     "@type": "Thing",
+     "name": "Hardware-in-the-loop simulation"
+    },
+    {
+     "@type": "Thing",
+     "name": "Gimbal"
     }
    ],
-   "keywords": "thrust vector control, TVC rocket, gimbal, Arduino, MPU-6050, PID, hardware in the loop, Starship, Mars landing simulation, Web Serial, three.js, EG1004",
+   "keywords": "thrust vector control, TVC, TVC rocket, TVC model rocket, thrust vector control model, model rocket gimbal, DIY thrust vector control, Arduino TVC, Arduino rocket gimbal, MPU-6050, PID rocket control, electric ducted fan, EDF rocket, 3D printed rocket, rocket test stand, gimbal test rig, hardware in the loop, rocket landing simulation, Mars landing, Web Serial, open-source hardware, Axial TVC Rig, EG1004",
    "isPartOf": {
     "@id": "https://axial-tvc-rig.vercel.app/#website"
    },
+   "creator": {
+    "@id": "https://axial-tvc-rig.vercel.app/#org"
+   },
    "sameAs": [
     "https://github.com/anuthrak/axial-tvc-rig"
+   ]
+  },
+  {
+   "@type": "SoftwareSourceCode",
+   "@id": "https://axial-tvc-rig.vercel.app/#source",
+   "name": "Axial TVC Rig",
+   "description": "Firmware, visualizer, CAD generators and engineering drawings for an open-source thrust vector control model rocket and desk test rig.",
+   "codeRepository": "https://github.com/anuthrak/axial-tvc-rig",
+   "license": "https://opensource.org/licenses/MIT",
+   "programmingLanguage": [
+    "C++ (Arduino)",
+    "JavaScript",
+    "Python"
+   ],
+   "runtimePlatform": "Arduino Nano",
+   "keywords": "thrust vector control, TVC, TVC rocket, TVC model rocket, thrust vector control model, model rocket gimbal, DIY thrust vector control, Arduino TVC, Arduino rocket gimbal, MPU-6050, PID rocket control, electric ducted fan, EDF rocket, 3D printed rocket, rocket test stand, gimbal test rig, hardware in the loop, rocket landing simulation, Mars landing, Web Serial, open-source hardware, Axial TVC Rig, EG1004",
+   "about": [
+    {
+     "@type": "Thing",
+     "name": "Thrust vector control"
+    },
+    {
+     "@type": "Thing",
+     "name": "Model rocketry"
+    },
+    {
+     "@type": "Thing",
+     "name": "Rocket attitude control"
+    },
+    {
+     "@type": "Thing",
+     "name": "PID controller"
+    },
+    {
+     "@type": "Thing",
+     "name": "Hardware-in-the-loop simulation"
+    },
+    {
+     "@type": "Thing",
+     "name": "Gimbal"
+    }
+   ],
+   "author": {
+    "@id": "https://axial-tvc-rig.vercel.app/#org"
+   },
+   "targetProduct": {
+    "@id": "https://axial-tvc-rig.vercel.app/#app"
+   }
+  },
+  {
+   "@type": "CreativeWork",
+   "@id": "https://axial-tvc-rig.vercel.app/#hardware",
+   "name": "Axial TVC Rig hardware design",
+   "description": "632 mm 3D-printed EDF rocket with a two-axis TVC gimbal, plus a desk rig that holds it at its centre of mass. STL, STEP and ANSI B drawings; $93.39 in parts.",
+   "url": "https://github.com/anuthrak/axial-tvc-rig",
+   "license": "https://ohwr.org/cern_ohl_p_v2.txt",
+   "material": "PLA",
+   "keywords": "thrust vector control, TVC, TVC rocket, TVC model rocket, thrust vector control model, model rocket gimbal, DIY thrust vector control, Arduino TVC, Arduino rocket gimbal, MPU-6050, PID rocket control, electric ducted fan, EDF rocket, 3D printed rocket, rocket test stand, gimbal test rig, hardware in the loop, rocket landing simulation, Mars landing, Web Serial, open-source hardware, Axial TVC Rig, EG1004",
+   "about": [
+    {
+     "@type": "Thing",
+     "name": "Thrust vector control"
+    },
+    {
+     "@type": "Thing",
+     "name": "Model rocketry"
+    },
+    {
+     "@type": "Thing",
+     "name": "Rocket attitude control"
+    },
+    {
+     "@type": "Thing",
+     "name": "PID controller"
+    },
+    {
+     "@type": "Thing",
+     "name": "Hardware-in-the-loop simulation"
+    },
+    {
+     "@type": "Thing",
+     "name": "Gimbal"
+    }
    ],
    "creator": {
-    "@type": "Organization",
-    "name": "SLDP 45 (EG1004, NYU Tandon)"
-   }
+    "@id": "https://axial-tvc-rig.vercel.app/#org"
+   },
+   "image": "https://axial-tvc-rig.vercel.app/public/og.jpg"
   },
   {
    "@type": "FAQPage",
@@ -94,26 +211,50 @@
    "mainEntity": [
     {
      "@type": "Question",
-     "name": "What is Rocket TVC?",
+     "name": "What is the Axial TVC Rig?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "A web visualizer for a student-built thrust vector control (TVC) rocket. A 3D-printed rocket sits on a desk rig at its centre of mass, and its controller steers the landing of a Starship-style ship on Mars in a 3D simulation: deorbit burn, plasma entry, belly flop, flip and a TVC landing burn onto the pad."
+      "text": "An open-source thrust vector control (TVC) model rocket. A 632 mm 3D-printed rocket with a 30 mm electric ducted fan in a two-axis gimbal steers itself upright by tilting its thrust, the way real rockets do to fly and land. A desk rig holds it at its centre of mass so the controller can be tuned safely indoors with the fan running."
      }
     },
     {
      "@type": "Question",
-     "name": "How does the real rocket control the Mars landing?",
+     "name": "How does the thrust vector control work?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "An Arduino Nano reads an MPU-6050 IMU at 100 Hz and drives two servos that gimbal the motor tube to keep the rocket upright. Over Web Serial the visualizer reads the rocket's tilt and nozzle angles live, and the simulated ship follows them through the landing burn. Push the real rocket and the ship on screen is pushed too; the TVC has to bring it back."
+      "text": "An Arduino Nano reads an MPU-6050 IMU and runs a PID loop 100 times a second. A complementary filter turns the gyro and accelerometer readings into tilt, and two MG90S servos on pushrods tilt the fan up to ±8° to push the tail sideways until the rocket is upright again. Gains are scaled with thrust."
      }
     },
     {
      "@type": "Question",
-     "name": "Do I need the hardware to try it?",
+     "name": "How well does it work?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "No. In Sim mode the same controller runs in the browser on a simulated attitude, with gusts you can trigger. Rig mode connects to the physical rocket through Chrome or Edge."
+      "text": "It passed every test it was built for. The gimbal points to within 1° (laser test), and with the motor on the rocket recovered from a push to within ±2° in 0.48 to 1.02 s in 12 of 12 releases, with 0 to 21 % overshoot."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I build my own TVC model rocket from this?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. The GitHub repository has the parts list, print-ready STL files, STEP models, ANSI B engineering drawings, the Arduino firmware, the design notes and the lessons learned. Code is MIT licensed and the hardware is CERN-OHL-P. The parts cost $93.39."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does the rocket fly?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. It is a test article for the control loop: it stays on the desk rig, powered by a 12 V supply on a tether, with a kill switch, a throttle cap and a firmware cut-off past 40° of tilt."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Do I need the hardware to try the website?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Demo mode runs the same controller in the browser on a simulated rocket, with gusts you can trigger. Connecting to the real rocket needs the Web Serial API (Chrome or Edge on desktop)."
      }
     },
     {
@@ -121,23 +262,7 @@
      "name": "What is thrust vector control?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Thrust vector control steers a rocket by tilting its engine (or nozzle) so the thrust pushes the tail sideways and turns the vehicle. Real launch vehicles use it to fly, flip and land; this project uses a small electric ducted fan on a two-axis gimbal."
-     }
-    },
-    {
-     "@type": "Question",
-     "name": "What hardware is the rocket built from?",
-     "acceptedAnswer": {
-      "@type": "Answer",
-      "text": "A 632 mm 3D-printed body, a 30 mm electric ducted fan in a two-axis gimballed motor tube (about ±10° of travel), an Arduino Nano, an MPU-6050 IMU and two MG90S servos on pushrods, powered from a 12 V supply. The parts cost under $100. The rocket cannot fly; the desk rig holds it so the control loop can be tested safely."
-     }
-    },
-    {
-     "@type": "Question",
-     "name": "Which browsers does it work in?",
-     "acceptedAnswer": {
-      "@type": "Answer",
-      "text": "Any modern browser with WebGL runs the simulation. The live link to the rocket uses the Web Serial API, available in Chrome and Edge on desktop."
+      "text": "Thrust vector control steers a rocket by tilting its engine or nozzle, so the thrust pushes the tail sideways and turns the vehicle. Launch vehicles use it to fly, flip and land; this project uses a small electric ducted fan on a two-axis gimbal."
      }
     }
    ]
@@ -1184,25 +1309,26 @@
 <script type="module" src="main.js"></script>
 <noscript>
 <section class="noscript-about" style="max-width:720px;margin:40px auto;padding:0 20px;color:#ddd;font:16px/1.6 system-ui,sans-serif">
-<h2>Rocket TVC · Mars landing with real thrust vector control</h2>
-<p>Fly a Starship-style Mars landing in your browser, steered by a real 3D-printed rocket on a desk rig: Arduino Nano, MPU-6050 and two gimbal servos, under $100. This page needs JavaScript and WebGL to run.</p>
+<h1>Axial TVC Rig: an open-source thrust vector control model rocket</h1>
+<p>Open-source thrust vector control (TVC) model rocket on a desk rig: 3D-printed, Arduino Nano + MPU-6050 PID gimbal, $93 in parts. Live 3D visualizer and Mars landing sim. This page needs JavaScript and WebGL to run.</p>
 <ul>
+<li>Live 3D view of the real rocket: tilt, nozzle angle, throttle and PID response over Web Serial</li>
+<li>Bench, calibration and test pages for the gimbal, recovery and laser accuracy tests</li>
 <li>3D Mars descent: deorbit burn, plasma entry, belly flop, flip and TVC landing burn</li>
-<li>Hardware in the loop: a real TVC rocket on a desk rig steers the landing over Web Serial</li>
-<li>Simulated controller mode with gusts, no hardware needed</li>
-<li>Live bench view and calibration of the rig</li>
-<li>Webcast-style HUD with an attitude sphere of the real rocket</li>
+<li>Hardware in the loop: the real rocket on its desk rig steers the landing burn</li>
+<li>Demo mode with a simulated controller and gusts, no hardware needed</li>
 </ul>
-<h3>Questions</h3>
+<h2>Questions</h2>
 <dl>
-<dt><b>What is Rocket TVC?</b></dt><dd>A web visualizer for a student-built thrust vector control (TVC) rocket. A 3D-printed rocket sits on a desk rig at its centre of mass, and its controller steers the landing of a Starship-style ship on Mars in a 3D simulation: deorbit burn, plasma entry, belly flop, flip and a TVC landing burn onto the pad.</dd>
-<dt><b>How does the real rocket control the Mars landing?</b></dt><dd>An Arduino Nano reads an MPU-6050 IMU at 100 Hz and drives two servos that gimbal the motor tube to keep the rocket upright. Over Web Serial the visualizer reads the rocket&#x27;s tilt and nozzle angles live, and the simulated ship follows them through the landing burn. Push the real rocket and the ship on screen is pushed too; the TVC has to bring it back.</dd>
-<dt><b>Do I need the hardware to try it?</b></dt><dd>No. In Sim mode the same controller runs in the browser on a simulated attitude, with gusts you can trigger. Rig mode connects to the physical rocket through Chrome or Edge.</dd>
-<dt><b>What is thrust vector control?</b></dt><dd>Thrust vector control steers a rocket by tilting its engine (or nozzle) so the thrust pushes the tail sideways and turns the vehicle. Real launch vehicles use it to fly, flip and land; this project uses a small electric ducted fan on a two-axis gimbal.</dd>
-<dt><b>What hardware is the rocket built from?</b></dt><dd>A 632 mm 3D-printed body, a 30 mm electric ducted fan in a two-axis gimballed motor tube (about ±10° of travel), an Arduino Nano, an MPU-6050 IMU and two MG90S servos on pushrods, powered from a 12 V supply. The parts cost under $100. The rocket cannot fly; the desk rig holds it so the control loop can be tested safely.</dd>
-<dt><b>Which browsers does it work in?</b></dt><dd>Any modern browser with WebGL runs the simulation. The live link to the rocket uses the Web Serial API, available in Chrome and Edge on desktop.</dd>
+<dt><b>What is the Axial TVC Rig?</b></dt><dd>An open-source thrust vector control (TVC) model rocket. A 632 mm 3D-printed rocket with a 30 mm electric ducted fan in a two-axis gimbal steers itself upright by tilting its thrust, the way real rockets do to fly and land. A desk rig holds it at its centre of mass so the controller can be tuned safely indoors with the fan running.</dd>
+<dt><b>How does the thrust vector control work?</b></dt><dd>An Arduino Nano reads an MPU-6050 IMU and runs a PID loop 100 times a second. A complementary filter turns the gyro and accelerometer readings into tilt, and two MG90S servos on pushrods tilt the fan up to ±8° to push the tail sideways until the rocket is upright again. Gains are scaled with thrust.</dd>
+<dt><b>How well does it work?</b></dt><dd>It passed every test it was built for. The gimbal points to within 1° (laser test), and with the motor on the rocket recovered from a push to within ±2° in 0.48 to 1.02 s in 12 of 12 releases, with 0 to 21 % overshoot.</dd>
+<dt><b>Can I build my own TVC model rocket from this?</b></dt><dd>Yes. The GitHub repository has the parts list, print-ready STL files, STEP models, ANSI B engineering drawings, the Arduino firmware, the design notes and the lessons learned. Code is MIT licensed and the hardware is CERN-OHL-P. The parts cost $93.39.</dd>
+<dt><b>Does the rocket fly?</b></dt><dd>No. It is a test article for the control loop: it stays on the desk rig, powered by a 12 V supply on a tether, with a kill switch, a throttle cap and a firmware cut-off past 40° of tilt.</dd>
+<dt><b>Do I need the hardware to try the website?</b></dt><dd>No. Demo mode runs the same controller in the browser on a simulated rocket, with gusts you can trigger. Connecting to the real rocket needs the Web Serial API (Chrome or Edge on desktop).</dd>
+<dt><b>What is thrust vector control?</b></dt><dd>Thrust vector control steers a rocket by tilting its engine or nozzle, so the thrust pushes the tail sideways and turns the vehicle. Launch vehicles use it to fly, flip and land; this project uses a small electric ducted fan on a two-axis gimbal.</dd>
 </dl>
-<p>Source: <a href="https://github.com/anuthrak/axial-tvc-rig">github.com/anuthrak/axial-tvc-rig</a></p>
+<p>Source, parts list, drawings and firmware: <a href="https://github.com/anuthrak/axial-tvc-rig">github.com/anuthrak/axial-tvc-rig</a></p>
 </section>
 </noscript>
 </body>
