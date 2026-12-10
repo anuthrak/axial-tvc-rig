@@ -13,7 +13,7 @@ abstract: >-
 repository-code: "https://github.com/anuthrak/axial-tvc-rig"
 url: "https://axial-tvc-rig.vercel.app/"
 license: MIT
-version: 4.0.0
+version: 4.1.0
 date-released: 2026-12-10
 keywords:
   - thrust vector control

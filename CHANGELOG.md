@@ -2,8 +2,15 @@
 
 Visualizer and repo versions are tagged `vX.Y.Z`. Firmware versions (`FW_VERSION`, printed at boot) are noted per entry.
 
-## [Unreleased]
-Firmware v1.16.4 (reflash needed).
+## [4.1.0] – 2026-12-10
+No firmware change (v1.16.4).
+
+### Changed
+- **Search and AI discoverability**: the site is now titled and described as an open-source thrust vector control (TVC) model rocket (was "Rocket TVC · Mars Landing"); structured data adds the team, source code and hardware design with their licences and a longer FAQ; `llms.txt` covers the whole project with links to the docs; `robots.txt` names AI crawlers; `CITATION.cff` added. Site moved to axial-tvc-rig.vercel.app (old address redirects).
+- **Name in the app**: the header, loading screen, footer and Bench 3D label say **Axial TVC Rig** (was EG Rocket TVC / EG1004 TVC).
+
+## [4.0.0] – 2026-12-07
+Firmware v1.16.4 (reflash needed). Open-source release: the repo became `anuthrak/axial-tvc-rig` with a README for outside builders, design notes, lessons learned, MIT and CERN-OHL-P licences, and the final drawing batch 004. The class version is tagged `eg1004-final`.
 
 ### Added
 - **Showcase tab** (between Bench and Tests; it leaves the Tests list). Four shows across the top, switched live: **TVC motion** (motor off; the nozzle sweeps its full ±10°, circle and corner to corner, repeating, via `SWEEP`), **Throttle** (motor on, nozzle straight), **TVC + throttle** (both at once) and **Live PID** (push it, it recovers). Switching never starts the motor by itself: from a motor-off show to a motor show it stops and waits for Start. Going to or from Live PID disarms and re-arms (the Nano changes mode). A large stage shows the Bench's 3D rocket (CAD model, nozzle and plume) with the desk rig, collar, table and floor hidden, with tilt and nozzle readouts and the **Hold** badge (RMS tilt within ±2° over the last 30 s of calm Live PID flight; "—" in the other shows). Controls on the right never move: groups a show doesn't use (motion, throttle, loop and gains) are dimmed and disabled. The pre-start checklist folds away once all four are ticked. Along the bottom: Tilt, Nozzle and Throttle charts and the serial log. Keys: ← / → show, 1–5 loop, ↑ / ↓ throttle, Space stop, F clean view, Esc stop then leave clean view. The push scoring (last push, push log, by-loop table, pushes / samples CSV) is gone. Leaving the tab stops any show and hands the 3D view back to the Bench.
@@ -16,7 +23,6 @@ Firmware v1.16.4 (reflash needed).
 - The loading screen could get stuck with a negative percentage after a long load step.
 
 ### Changed
-- **Search and AI discoverability**: the site is now titled and described as an open-source thrust vector control (TVC) model rocket (was "Rocket TVC · Mars Landing"); structured data adds the team, source code and hardware design with their licences and a longer FAQ; `llms.txt` covers the whole project with links to the docs; `robots.txt` names AI crawlers; `CITATION.cff` added. Site moved to axial-tvc-rig.vercel.app (old address redirects).
 - **Gimbal slew limit 100°/s** (firmware v1.16.4, `GRATE`, was 60°/s): a full −10° → +10° swing took 0.33 s against ~0.7–0.8 s recoveries; 100°/s is about what an MG90S manages through the ~6:1 linkage. Applies to flight and to `GIM`. If the Nano resets or the hold gets twitchy (servo current spikes), go back to 60. The demo/landing sim controller keeps its own 60°/s.
 - **Tilt abort 40°** (firmware v1.16.3, `ABORT_TILT`, was 35°): the gimbal-centring abort and the flight-mode motor tilt cut. The visualizer follows: the Landing sim loses the ship past 40° (`ABORT_DEG`, was 25°), the Powered Live browser cut is 40° (was 18°), the attitude sphere's red ring and the Bench chart's abort lines sit at 40°, and the System check tilt-cut step asks for 40° on v1.16.3+. The desk rig's stops are at ±30°, so on the rig the tilt cut can't trip before the rocket hits a stop.
 - **Servo pins moved to D6 (X) and D7 (Y)** (firmware v1.16.2, also the CT-1 sketch and the Wokwi wiring): D10 gave no signal on the rig Nano. Move the X servo signal from D9 to D6 and the Y servo signal from D10 to D7. The Calibrate pin labels say D6 / D7. `SET SWAP` still swaps the two roles.
