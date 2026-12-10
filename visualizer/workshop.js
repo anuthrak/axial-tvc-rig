@@ -279,7 +279,7 @@ export function createWorkshop({ MM, PIVOT_Y, DESK_H, TABLE_H, airframe, tvc, TU
     const { ctx, w, h, tex } = lapScreen;
     ctx.fillStyle = '#050506'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#f2f3f5'; ctx.font = '600 18px "Barlow Condensed", sans-serif'; ctx.textBaseline = 'top';
-    ctx.fillText('EG ROCKET TVC / BENCH', 14, 10);
+    ctx.fillText('AXIAL TVC RIG / BENCH', 14, 10);
     ctx.fillStyle = s.live ? '#3ecf6e' : '#6b6f78'; ctx.fillText(s.live ? '● LIVE' : '○ NOT CONNECTED', w - 150, 10);
     // tilt traces, last 10 s, ±35°
     const x0 = 14, y0 = 44, cw = 330, chh = 200, now = s.now;
