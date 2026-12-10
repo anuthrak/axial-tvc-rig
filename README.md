@@ -17,7 +17,7 @@ runs every test.
 Built by **Axial Dynamics** for NYU Tandon's EG1004 Semester-Long Design Project (Fall 2026). Total cost
 **$93.39** in parts. The project is complete; this repo is the reference build.
 
-**Live visualizer:** https://eg-rocket-tvc.vercel.app (runs in demo mode without hardware)
+**Live visualizer:** https://axial-tvc-rig.vercel.app (runs in demo mode without hardware)
 
 ## Results
 
@@ -114,7 +114,7 @@ and upload. It prints its version at boot.
 
 ### 5. Calibrate and test
 
-Open the [visualizer](https://eg-rocket-tvc.vercel.app) in Chrome or Edge, click **Connect Arduino** (115200 baud),
+Open the [visualizer](https://axial-tvc-rig.vercel.app) in Chrome or Edge, click **Connect Arduino** (115200 baud),
 then go to **Tests**:
 
 1. **System check**: every part in about 5 minutes, nothing rewired. Run it before each session.

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://eg-rocket-tvc.vercel.app/sitemap.xml
+Sitemap: https://axial-tvc-rig.vercel.app/sitemap.xml

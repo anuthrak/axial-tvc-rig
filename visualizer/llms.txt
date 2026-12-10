@@ -48,5 +48,5 @@ Any modern browser with WebGL runs the simulation. The live link to the rocket u
 
 ## Links
 
-- App: https://eg-rocket-tvc.vercel.app/
-- Source: https://github.com/anuthrak/eg-rocket-tvc
+- App: https://axial-tvc-rig.vercel.app/
+- Source: https://github.com/anuthrak/axial-tvc-rig

@@ -1,7 +1,7 @@
 # Firmware, calibration and tests
 
 Reference for the Arduino firmware (`firmware/nano_tvc/nano_tvc.ino`) and the test pages in the
-[web visualizer](https://eg-rocket-tvc.vercel.app). Start with the main [README](../README.md) for the build.
+[web visualizer](https://axial-tvc-rig.vercel.app). Start with the main [README](../README.md) for the build.
 
 ## Firmware
 
@@ -48,7 +48,7 @@ Three.js and Web Serial, with no build step.
 - **Landing** (home page): a Starship-style ship from Mars orbit to touchdown: plasma entry, belly flop and flip on autopilot, then the TVC lands it from right after the flip. **Powered live**: the real Nano/EDF is armed at the simulated flip, while the bench rocket remains inside its safe tilt envelope; its live tilt and nozzle/gimbal telemetry drive the Mars ship, so pushing the real rocket pushes the ship. **Simulated**: no hardware; the Nano's controller flies it, with gusts (**Gust** or G), a **TVC: Off** switch, **Pause** (Space) and **Auto-loop** for a booth.
 - **Bench:** live 3D view of the rig from the Arduino, with readouts and a chart on the left and gimbal/link details on the right.
 
-**Live:** https://eg-rocket-tvc.vercel.app (every push to `main` redeploys)
+**Live:** https://axial-tvc-rig.vercel.app (every push to `main` redeploys)
 
 **Run locally:** the JS files are ES modules, so opening `index.html` straight from disk won't work. Serve the folder instead, then open http://localhost:8000 in Chrome or Edge:
 
